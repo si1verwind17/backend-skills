@@ -161,6 +161,75 @@ def check_prefixes(path):
                             "feature every id but OI carries its area's code (documents.md, Ids)")
 
 
+YAML_KEY_RE = re.compile(r"^\s*(?:- )?[^\s#\"'][^:#]*:(?:\s|$)")
+FLOW_MAP_RE = re.compile(r"^(\s*(?:- )?[^\s#][^:#]*:\s*)\{(.*)\}\s*(?:#.*)?$")
+
+
+def close_quote(text, start):
+    """Index of the quote that closes the quoted scalar opening at text[start], or -1."""
+    quote, i = text[start], start + 1
+    while i < len(text):
+        if quote == '"' and text[i] == "\\":
+            i += 2
+            continue
+        if text[i] == quote:
+            if quote == "'" and text[i + 1:i + 2] == "'":
+                i += 2
+                continue
+            return i
+        i += 1
+    return -1
+
+
+def split_flow(inner):
+    """Split a one-line flow mapping's content at its own commas: outside quoted values and
+    outside nested [...] or {...}."""
+    parts, start, i, depth = [], 0, 0, 0
+    while i < len(inner):
+        before = inner[start:i].rstrip()
+        if inner[i] in "\"'" and (not before or before[-1] in ":[{,"):
+            end = close_quote(inner, i)
+            i = len(inner) if end < 0 else end + 1
+            continue
+        if inner[i] in "[{":
+            depth += 1
+        elif inner[i] in "]}":
+            depth -= 1
+        elif inner[i] == "," and depth == 0:
+            parts.append(inner[start:i])
+            start = i + 1
+        i += 1
+    parts.append(inner[start:])
+    return [p.strip() for p in parts if p.strip()]
+
+
+def check_quoted(path, n, value):
+    """A double- or single-quoted value ends at its closing quote; text after it breaks the file."""
+    end = close_quote(value, 0)
+    if end >= 0 and value[end + 1:].strip() and not value[end + 1:].lstrip().startswith("#"):
+        report(path, n, f"a quoted value holds an unescaped {value[0]} (the file does not parse): "
+                        "escape it, or quote with the other mark")
+
+
+def check_yaml(path):
+    """The two ways a hand-written data file breaks: a quote inside a quoted value, and a comma
+    inside an unquoted flow-mapping value, which YAML reads as an extra key."""
+    for n, line in enumerate(path.read_text().splitlines(), 1):
+        flow = FLOW_MAP_RE.match(line)
+        if flow:
+            for part in split_flow(flow.group(2)):
+                key, sep, value = part.partition(":")
+                if not sep or (value and not value[0].isspace()):
+                    report(path, n, f"'{part}' reads as a key of its own: a comma splits the unquoted "
+                                    "value before it; quote that value")
+                elif value.strip()[:1] in ("\"", "'"):
+                    check_quoted(path, n, value.strip())
+        elif YAML_KEY_RE.match(line):
+            value = line.split(":", 1)[1].strip()
+            if value[:1] in ("\"", "'"):
+                check_quoted(path, n, value)
+
+
 def git(root, *args):
     try:
         r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
@@ -264,6 +333,9 @@ def main(argv):
         for n, line in enumerate(path.read_text().splitlines(), 1):
             for oi in sorted(set(OI_RE.findall(line)) - open_ids):
                 report(path, n, f"cites {oi}, which is not an open item: cite the decision that settled it")
+    for path in sorted([*docs.rglob("*.yaml"), *docs.rglob("*.yml")]):
+        if "changes" not in path.relative_to(docs).parts:
+            check_yaml(path)
     plan = docs / "plan.md"
     if plan.exists() and re.search(r"^Size: split by feature", plan.read_text(), re.M):
         for path in step_docs:
