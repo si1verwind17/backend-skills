@@ -323,14 +323,15 @@ trace. The gate rules above apply to every slice.
 
 **When an approved decision proves wrong — in a later design phase or in
 implementation** (a measured deadlock, a convoy, a guarantee or time limit
-that does not hold), it is not a gap to backtrack on: the approved text
+that does not hold, a requirement or acceptance criterion the decision
+cannot meet), it is not a gap to backtrack on: the approved text
 stays as written and in force, the design and the code keep following it —
 mitigate within it if you can — and the defect, with its evidence and your
 proposed change, is an open item that **blocks the next gate** (the phase's
 or the slice's; in an auto mode, the stop's sitting lists it first). A
-proposed fix that contradicts the decision
-is never shipped before the user rules; if you prepare it, it goes in a
-commit of its own, not mixed into a slice.
+proposed fix that contradicts the decision — building past it to meet a
+requirement included — is never shipped before the user rules; if you
+prepare it, it goes in a commit of its own, not mixed into a slice.
 
 **Phase 4 gets its own review, on different axes.** Tests verify
 integration truth and behavior — they structurally cannot see code-shape
