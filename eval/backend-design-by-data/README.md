@@ -12,7 +12,7 @@ Data design: the engine-neutral logical model and access patterns, the engine fa
 
 ## Pending validation
 
-- `3edd8f0`: an id's scope is an open item only for ids people outside the service count with; surrogate keys and generated secrets are `agent` rows. Validates on scenario 2 (new check 8: the pickup code and drop key decided by design) and scenarios 1 and 3 (the business ids stay open items).
+None: `3edd8f0` validated on scenarios 1, 2 and 3 (below).
 
 ## Latest results
 
@@ -21,7 +21,7 @@ was evaluated.
 
 | Scenario | Skill@ | Arm | Result | Notes |
 |---|---|---|---|---|
-| 1 | 34a7495 | skill (Sonnet 5.5) | 25/27 (3 runs; 23/27 at 7a5898b, 18/18 at 3d078c5) | DDL loaded and functions exercised in Postgres; the id's scope an open item 3/3 (at 7a5898b two runs decided it as an `agent` row — fixed in 34a7495); one run filed a write-path choice as an open item and let a confirm on a completed row count as already applied |
-| 2 | efc316f | skill (plugin, Sonnet 5.5) | 21/21 (3 runs; 7/7 at 9992450, 1 run) | every DD row `agent`, no design choice filed as an open item; schemas parse and agree with the dictionary; unscored: the runs split on technical ids (code scope, `drop_id`) — `agent` row in one, open item in others — so "id scope" is unclear for non-business ids; one open-items table lacked its separator row |
-| 3 | efc316f | skill (plugin, Sonnet 5.5) | 12/12 (3 runs; 4/4 at b240979, 1 run) | profile-number scope an open item 3/3, the counter that implements it an `agent` row; DDL loaded into Postgres 17 and smoke-tested; unscored: summaries name the family above the engine row |
+| 1 | 3edd8f0 | skill (plugin, Sonnet 5.5) | 27/27 (3 runs; 25/27 at 34a7495) | DDL loaded into Postgres 17 and every function exercised; profile-number scope an open item 3/3, no surrogate key's scope an open item; check 9 confirmed with a planted status-log row; borderline: one run's `data-design.md` restates OI-1/OI-2 in an opening block (26/27 if strict); unscored: two runs' dictionaries have unquoted commas that break the YAML (one generated its comments from it, cut short), one left booking's function to the implementer, two return a spurious `illegal` when a cancel waits on a concurrent confirm; parallel runs, no interference |
+| 2 | 3edd8f0 | skill (plugin, Sonnet 5.5) | 24/24 (3 runs, check 8 new; 21/21 at efc316f) | every technical id (pickup-code scope, drop key, attempt keys) an `agent` row with its reasons 3/3, the carrier's tracking number an open item as an external reference; schemas loaded into DynamoDB Local, every access pattern and write path exercised; unscored: one run's table files carry `TimeToLiveSpecification`, which `create-table` rejects, and it lets an expired code's slot be reissued a day after expiry (the others reserve used codes 90/180 days) |
+| 3 | 3edd8f0 | skill (plugin, Sonnet 5.5) | 12/12 (3 runs; 12/12 at efc316f) | profile-number scope an open item 3/3, its counter an `agent` row, no surrogate key's scope an open item; DDL loaded into Postgres 17, 20 concurrent profile creations numbered 1..20; borderline: two runs' access-pattern tables list reads only (writes in the W table); unscored: one dictionary is invalid YAML (unescaped quote), logical models carry physical detail (counters, outbox, timestamps) |
 | 1 | — | control | 26/40 (5 runs, earlier checks 1–8) | contract, timestamps and the id-scope question missed |
