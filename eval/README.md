@@ -43,11 +43,13 @@ proves it changes anything.
   may otherwise schedule a fallback wakeup (often 20 minutes); `claude -p` then stays alive after its final reply,
   waiting for that wakeup, and would re-run its prompt when it fires. Set a timeout anyway; a run that idles after
   replying can be stopped and its reply taken from its transcript. Give each run its own `/tmp` (for example
-  `bwrap --dev-bind / / --tmpfs /tmp --bind <claude temp dir> <claude temp dir> claude -p …`): runs write generator
+  `bwrap --dev-bind / / --unshare-pid --proc /proc --tmpfs /tmp --bind <claude temp dir> <claude temp dir> claude -p …`): runs write generator
   scripts to `/tmp`, and a parallel rep that finds one reuses it. Bind only the benchmark folder
-  (`bwrap --dev-bind / / --tmpfs /tmp --bind <bench> <bench> --tmpfs <live repo> claude -p …`), not a shared temp root,
-  and hide the live repository: a run folder whose path names the repository lets a reviewer find and read the live
-  skill instead of the frozen copy.
+  (`bwrap --dev-bind / / --unshare-pid --proc /proc --tmpfs /tmp --bind <bench> <bench> --tmpfs <live repo> claude -p …`),
+  not a shared temp root, and hide the live repository: a run folder whose path names the repository lets a reviewer
+  find and read the live skill instead of the frozen copy. `--unshare-pid --proc /proc` gives each run its own process
+  table: runs clean up with `pkill -f <pattern>`, and without it the pattern matches every run's processes (with
+  `--unshare-pid` alone the host's `/proc` still lists them). Docker still works inside, since its daemon is outside.
   Disable the user's hooks in the run settings (`"disableAllHooks": true`): a hook that rewrites
   command output (a token-saving proxy, say) changes what the run sees. Never edit the runner script while
   runs execute it: `sh` reads a script as it goes, and a run finishing after the edit executes a fragment

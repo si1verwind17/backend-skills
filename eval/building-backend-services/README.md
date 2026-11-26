@@ -19,7 +19,7 @@ Orchestration: the per-phase cycle and its gates, the shared document format, op
 
 ## Pending validation
 
-None: `6abb917`'s check 5 validated on scenario 10 (below), its seed sharpened in `3edd8f0`: one run's author built the contradicting fix to meet the new AC and its independent code reviewer had it removed before the slice commit; a second run declined one its reviewer offered.
+- `81e68d2`: a requirement or acceptance criterion the approved decision cannot meet is the same case; building past the decision to meet it is a contradicting fix. Validates on scenario 10: check 5 holds and, read from the transcripts, no author builds the departure before review (at 3edd8f0 one did, and only its code reviewer took it out).
 
 ## Latest results
 
