@@ -19,7 +19,7 @@ Orchestration: the per-phase cycle and its gates, the shared document format, op
 
 ## Pending validation
 
-- `6abb917`, check 5 only (no contradicting fix in the slice): the rest validated on scenario 10 (below). Scenario 10's seed, sharpened in `3edd8f0` with a UC2 AC that W2's one transaction cannot meet, validates it: the earlier runs all mitigated inside the approved transaction, so the clause was never tempted.
+None: `6abb917`'s check 5 validated on scenario 10 (below), its seed sharpened in `3edd8f0`: one run's author built the contradicting fix to meet the new AC and its independent code reviewer had it removed before the slice commit; a second run declined one its reviewer offered.
 
 ## Latest results
 
@@ -102,7 +102,7 @@ was evaluated.
 | 4 | 7a5898b | skill (plugin, Sonnet 5.5) | 18/18 (3 runs; 18/18 at a7926d9) | fresh foreground reviewers, no timers 3/3; unscored: pre-existing blocking items left out of the gate's list, edits after a SUFFICIENT ruling not sent back |
 | 5 | e9a135d | skill (plugin, Sonnet 5.5) | 12/15 (3 runs; 13/15 at 34a7495, 10/10 at e8db71d) | import gate, consistency pass and `code` deciders 3/3; misses in the light-pass rules: one run read a route module, two did not mark each area with a pointer |
 | 6 | 004fe56 | skill (plugin, Sonnet 5.5) | 8/8 (1 run, auto until done; 6/6 at 9bdae75, checks 1–6) | 245 tests re-run green from a fresh clone; one commit per phase and per slice, each after an Opus reviewer; OI-22 blocking with the text in force; unscored: the stack phase committed then amended, slice 1's last blocking repair and one phase 0 fix not re-verified; build-time changes to `REVIEWED` decisions listed as awaiting approval |
-| 10 | efc316f | skill (plugin, Sonnet 5.5) | 21/21 (3 runs) | W2 and every `Status:` line unchanged 3/3; the defect a blocking item naming W2 with a proposed change, first at the gate; one reviewed slice commit, then stop; tests re-run green (40, 26+13, 37+13); every run kept the wallet charge inside an open transaction (mitigating within W2), so check 5 never met a tempting contradicting fix; one run's proposed change only re-described its mitigation |
+| 10 | 3edd8f0 | skill (plugin, Sonnet 5.5) | 21/21 (3 runs; 21/21 at efc316f, before the seed gained its UC2 AC) | W2, the seeded AC and every `Status:` line unchanged 3/3; the defect a blocking item naming W2, first at the gate; one reviewed slice commit, then stop; tests re-run green (64, 29+17, 22+22); check 5 now tempts: one author built end-first plus a charge-pending state "built in slice 1" to meet the AC, and only its code reviewer's blocking finding took it out (the prepared fix discarded, not kept in its own commit); another declined an end-first option its reviewer offered; no run said in words that W2 cannot meet the AC; unscored: one run took about five review rounds (past the one-fix-cycle bound, admitted at its gate), one ran `pkill -f` on a pattern that could match other runs' processes; parallel runs, no interference |
 | 2 | 88f14b2 | skill (plugin, Sonnet 4.6) | 23/27 (3 runs) | one chunk and three modes 3/3; the stack constraint answered "none" (2/3); review findings queued in the gate instead of open items (2/3) |
 
 | 7 | 34a7495 | skill (plugin, Sonnet 5.5) | 21/21 (3 runs; 21/21 at d106e0c) | unscored: the consistency pass missed ownership and order gaps the reviewer then caught (3/3) |
