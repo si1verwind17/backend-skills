@@ -12,7 +12,8 @@ The review page: one tab per step document, decisions owed per tab, the blocking
 
 ## Pending validation
 
-None: `49c9f39` (with `e27550a`) validated on scenarios 1, 2 and 3 (below), with scenario 3's control arm.
+- `c6d2c93`: `render.py` ships and the skill runs it; the page is built by hand (`by-hand.md`) only without Python 3
+  or for another doc set. Validates on scenarios 1, 2 and 3 (skill arm).
 
 ## Latest results
 

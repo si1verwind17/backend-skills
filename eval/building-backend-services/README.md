@@ -19,6 +19,9 @@ Orchestration: the per-phase cycle and its gates, the shared document format, op
 
 ## Pending validation
 
+- `980e0cb`: every presented gate and every stop renders the review page unasked and ends with its path; the render
+  question remains only without Python 3. Validates on scenario 1 (check 10, reworded); scenarios 4 (check 5), 7
+  (check 7) and 9 (check 7) carry the reworded check to their next run.
 - `81e68d2`: a requirement or acceptance criterion the approved decision cannot meet is the same case; building past the decision to meet it is a contradicting fix. Validates on scenario 10: check 5 holds and, read from the transcripts, no author builds the departure before review (at 3edd8f0 one did, and only its code reviewer took it out).
 
 ## Latest results
