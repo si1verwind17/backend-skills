@@ -164,6 +164,8 @@ main{grid-column:2;padding-bottom:48px;min-width:0}
 :target:not(.panel){background:var(--teal-wash);border-radius:4px}
 .doc tr:has(> :target) > td{background:var(--teal-wash)}
 .idref{font-weight:550}
+/* an id the page mentions but no document defines: unlinked, and flagged */
+.idref.undefined{font-weight:450;text-decoration:underline wavy var(--block);text-underline-offset:3px;cursor:help}
 .context-note{margin:20px 0 0;padding:10px 14px;border-radius:10px;background:var(--code);color:var(--muted);font-style:italic}
 footer{grid-column:2;margin:8px 0 40px;color:var(--muted);font-size:.84rem}
 @media print{body{background:#fff}.wrap{display:block}.tabs,.banner,.diagram-bar,.viewer{display:none}.js .panel[hidden]{display:block}

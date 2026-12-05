@@ -1,0 +1,356 @@
+"""Tests for skills/rendering-design-docs/render.py. Run: python3 -m unittest discover -s tools/tests"""
+import importlib.util
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location("render", ROOT / "skills" / "rendering-design-docs" / "render.py")
+render = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(render)
+FIXTURES = ROOT / "eval" / "fixtures"
+GIT_ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+           "GIT_COMMITTER_EMAIL": "t@t", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+
+
+def sh(cwd, *args):
+    subprocess.run(args, cwd=cwd, env=GIT_ENV, check=True, capture_output=True)
+
+
+class Fake:
+    """A stand-in page for rendering one document: every id is defined, nothing is linked across pages."""
+
+    def __init__(self, defined=()):
+        self.defined = set(defined)
+        self.site = self
+        self.pass_ = 2
+        self.claims = []
+        self.diagrams = []
+
+    def claim(self, id_, page, doc, seq):
+        self.claims.append(id_)
+        return True
+
+    def mention(self, id_, doc):
+        if id_ in self.defined:
+            return f'<a class="idref" href="#{id_}">{id_}</a>'
+        return f'<span class="idref undefined">{id_}</span>'
+
+    def diagram(self, src, doc):
+        self.diagrams.append(src)
+        return f"\x01DIAGRAM{len(self.diagrams) - 1}\x01"
+
+
+def md(text, name="requirements.md", defined=()):
+    page = Fake(defined)
+    text = textwrap.dedent(text)
+    out = render.Doc(page, name, None).render(text)
+    return out, page, render.text_check(text, re.sub(r"\x01DIAGRAM\d+\x01", "", out))
+
+
+class Markdown(unittest.TestCase):
+    def test_wrapped_lines_stay_in_their_paragraph_and_item(self):
+        out, _, diff = md("""\
+            A paragraph that wraps
+            onto a second line.
+
+            - an item that wraps
+              onto a second line
+            - a lazy item that wraps
+            without indentation
+            """)
+        self.assertIsNone(diff)
+        self.assertIn("<p>A paragraph that wraps\nonto a second line.</p>", out)
+        self.assertIn("<li>an item that wraps\nonto a second line</li>", out)
+        self.assertIn("<li>a lazy item that wraps\nwithout indentation</li>", out)
+
+    def test_nested_lists_at_two_and_three_spaces(self):
+        out, _, diff = md("""\
+            - outer
+              - inner, two spaces
+                wrapped
+            1. first
+               - inner, three spaces
+            2. second
+              - inner, two spaces under a number
+            """)
+        self.assertIsNone(diff)
+        self.assertIn("<ul><li>outer\n<ul><li>inner, two spaces\nwrapped</li></ul></li></ul>", out)
+        self.assertIn("<li>first\n<ul><li>inner, three spaces</li></ul></li>", out)
+        self.assertIn("<li>second\n<ul><li>inner, two spaces under a number</li></ul></li></ol>", out)
+
+    def test_a_list_interrupts_a_paragraph(self):
+        out, _, diff = md("""\
+            **Lifecycle.** text
+            - a flow line
+            """)
+        self.assertIsNone(diff)
+        self.assertIn("<p><strong>Lifecycle.</strong> text</p>\n<ul><li>a flow line</li></ul>", out)
+
+    def test_pipes_in_code_spans_and_escaped_pipes_stay_in_their_cell(self):
+        out, _, diff = md("""\
+            | Op | Guard |
+            |---|---|
+            | a | `x || y` and `a | b` |
+            | b | one \\| two |
+            """)
+        self.assertIsNone(diff)
+        self.assertIn("<td><code>x || y</code> and <code>a | b</code></td>", out)
+        self.assertIn("<td>one | two</td>", out)
+        self.assertEqual(out.count("<td>"), 4)
+
+    def test_loose_list_keeps_paragraphs(self):
+        out, _, diff = md("""\
+            - one
+
+            - two
+            """)
+        self.assertIsNone(diff)
+        self.assertIn("<li><p>one</p></li><li><p>two</p></li>", out)
+
+    def test_code_fences_inside_a_list_and_escaping(self):
+        out, _, diff = md("""\
+            - run it:
+
+              ```sql
+              SELECT 1 WHERE a < b;
+              ```
+            """)
+        self.assertIsNone(diff)
+        self.assertIn('<pre><code class="language-sql">SELECT 1 WHERE a &lt; b;</code></pre>', out)
+
+    def test_inline_markup(self):
+        out, _, diff = md("""\
+            Keep `snake_case` and garage_id as they are; **bold**, *em*, _em_, ~~gone~~,
+            a [link](https://example.com/x_(y)), <https://example.org>, a <service> placeholder,
+            a <br> tag, a hidden <!-- note --> comment.
+            """)
+        self.assertIsNone(diff)
+        for part in ("<code>snake_case</code>", "garage_id", "<strong>bold</strong>", "<em>em</em>, <em>em</em>",
+                     "<del>gone</del>", '<a href="https://example.com/x_(y)">link</a>',
+                     '<a href="https://example.org">https://example.org</a>', "&lt;service&gt;", "<br>"):
+            self.assertIn(part, out)
+        self.assertNotIn("note", out)
+
+    def test_header_lines_after_the_title(self):
+        out, _, diff = md("""\
+            # Requirements: x
+
+            Status: APPROVED · 2026-08-14 · approved by Dana Reyes
+            Form: design
+            Builds on: —
+
+            Status: not a header line here
+            """)
+        self.assertIsNone(diff)
+        self.assertIn('<p class="header-lines">Status: APPROVED · 2026-08-14 · approved by Dana Reyes\n'
+                      'Form: design\nBuilds on: —</p>', out)
+        self.assertIn("<p>Status: not a header line here</p>", out)
+
+    def test_setext_heading_and_rule(self):
+        out, _, diff = md("""\
+            Title
+            ---
+
+            ***
+            """)
+        self.assertIsNone(diff)
+        self.assertIn("<h2>Title</h2>", out)
+        self.assertIn("<hr>", out)
+
+    def test_mermaid_becomes_a_diagram(self):
+        out, page, diff = md("""\
+            ## Flow
+
+            ```mermaid
+            flowchart LR
+              A-->B
+            ```
+            """)
+        self.assertIsNone(diff)
+        self.assertEqual(page.diagrams, ["flowchart LR\n  A-->B"])
+
+    def test_text_check_catches_a_dropped_word(self):
+        note = render.text_check("one two three", "<p>one three</p>")
+        self.assertIn("two", note)
+
+
+class Ids(unittest.TestCase):
+    def test_definitions(self):
+        out, page, _ = md("""\
+            | Id | Rule |
+            |---|---|
+            | R1 | rule |
+
+            - **UC1** — use case
+              - AC1: not an id
+            - NF1: a non-functional
+
+            **UC2 Reserve.** text
+
+            ### LD1 a heading
+            """)
+        self.assertEqual(page.claims, ["R1", "UC1", "NF1", "UC2", "LD1"])
+        for tag in ('<tr id="R1"><td>R1</td>', '<li id="UC1"><strong>UC1</strong>', '<li id="NF1">NF1:',
+                    '<p id="UC2"><strong>UC2 Reserve.</strong>', '<h3 id="LD1">LD1 a heading</h3>'):
+            self.assertIn(tag, out)
+
+    def test_a_document_defines_only_its_own_families(self):
+        _, page, _ = md("""\
+            | Use case | Interactions |
+            |---|---|
+            | UC1 | I1 |
+            | I2 | own family |
+            """, name="architecture-design.md")
+        self.assertEqual(page.claims, ["I2"])
+
+    def test_mentions_link_ranges_and_prefixes(self):
+        out, _, _ = md("Serves R4–R6, R5-R7, STK-R3, OI-2 and R9; not W3C, E2E or `R4`.",
+                       defined={"R4", "R6", "R5", "R7", "STK-R3", "OI-2"})
+        for id_ in ("R4", "R6", "R5", "R7", "STK-R3", "OI-2"):
+            self.assertIn(f'<a class="idref" href="#{id_}">{id_}</a>', out)
+        self.assertIn('<span class="idref undefined">R9</span>', out)
+        self.assertIn("W3C", out)
+        self.assertIn("<code>R4</code>", out)
+
+
+def tabs(page):
+    return re.findall(r'data-tab="(\w+)" href', re.search(r"<nav.*?</nav>", page, re.S).group(0))
+
+
+def site_for(folder, mode="cdn"):
+    site = render.Site(Path(folder), mode)
+    error = site.render()
+    assert error is None, error
+    return site
+
+
+class Pages(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def copy(self, fixture):
+        docs = self.tmp / "docs" / "backend-design"
+        shutil.copytree(FIXTURES / fixture / "docs" / "backend-design", docs)
+        return docs
+
+    def test_locker_rental_tabs(self):
+        docs = self.copy("rendering-design-docs")
+        before = {p: p.read_bytes() for p in docs.rglob("*") if p.is_file()}
+        site = site_for(docs)
+        page = (docs / render.PAGE).read_text()
+        self.assertEqual(site.findings, [])
+        self.assertIn('<body data-gate="stack">', page)
+        self.assertEqual(tabs(page), ["requirements", "data", "architecture", "stack", "context"])
+        self.assertEqual(page.count('<span class="badge APPROVED">APPROVED</span></a>'), 3)
+        self.assertIn('<span class="tab no-tab"><span class="tn">4</span>', page)
+        banner = re.search(r'<div class="banner">.*?</div></div>', page).group(0)
+        self.assertIn("Stack selection · this phase", banner)
+        self.assertIn('href="#OI-5"', banner)
+        self.assertIn('href="#OI-6"', banner)
+        stack = re.search(r'<section class="panel" data-tab="stack">.*?</section>\n</section>|'
+                          r'<section class="panel" data-tab="stack">.*?<div class="doc">', page, re.S).group(0)
+        self.assertLess(stack.index('id="OI-5"'), stack.index("Due at later phases"))
+        for oi in ("OI-1", "OI-2", "OI-3", "OI-4"):
+            self.assertIn(f'<details id="{oi}">', stack)
+        self.assertEqual(page.count('<figure class="diagram"><pre class="mermaid-source">'), 3)
+        self.assertIn("need network access", page)
+        self.assertIn('<li id="R1"><strong>R1</strong>', page)
+        self.assertIn('Builds on: requirements.md (<a class="idref" href="#UC1">UC1</a>', page)
+        self.assertIn("Background the steps read", page)
+        self.assertEqual(before, {p: p.read_bytes() for p in docs.rglob("*") if p.is_file() and p.name != render.PAGE})
+
+    def test_active_change(self):
+        docs = self.copy("rendering-design-docs-change")
+        site_for(docs)
+        page = (docs / render.PAGE).read_text()
+        self.assertEqual(tabs(page), ["change", "requirements", "data"])
+        self.assertIn('<body data-gate="requirements">', page)
+        self.assertEqual(page.count('<span class="vh">touched by the change</span>'), 2)
+        change = re.search(r'<section class="panel" data-tab="change">.*?</section>', page, re.S).group(0)
+        for id_ in ("R4", "UC2", "W2"):
+            self.assertIn(f'href="#{id_}"', change)
+        data = re.search(r'<section class="panel" data-tab="data">.*?<div class="doc">', page, re.S).group(0)
+        self.assertIn('id="OI-8"', data)
+
+    def test_changes_since_approval(self):
+        docs = self.copy("rendering-design-docs")
+        stack = docs / "stack-selection.md"
+        stack.write_text(stack.read_text().replace("Status: DRAFT · 2026-08-16",
+                                                   "Status: APPROVED · 2026-08-16 · approved by Dana Reyes"))
+        sh(self.tmp, "git", "init", "-q")
+        sh(self.tmp, "git", "add", "-A")
+        sh(self.tmp, "git", "commit", "-qm", "Approved by Dana Reyes")
+        req = docs / "requirements.md"
+        text = req.read_text().replace("next full hour. *(stakeholder)*",
+                                       "next full hour, counted from the end of the grace period (R4). *(stakeholder)*")
+        text = text.replace("never rentable. *(staff workshop)*\n",
+                            "never rentable. *(staff workshop)*\n- **R4** — Billing starts 3 minutes in.\n")
+        req.write_text(text)
+        sh(self.tmp, "git", "commit", "-qam", "Record the grace-period ruling (Dana Reyes, 2026-08-20)")
+        req.write_text(req.read_text().replace("One active rental per locker.", "One active rental per locker, ever."))
+        site_for(docs)
+        page = (docs / render.PAGE).read_text()
+        self.assertIn('<body data-gate="requirements">', page)
+        self.assertEqual(page.count('<span class="vh">changes since approval</span>'), 1)
+        since = re.search(r"<h2>Changes since approval</h2>.*?</section>", page, re.S).group(0)
+        self.assertIn("Since APPROVED · 2026-08-14 · commit", since)
+        self.assertRegex(since, r"\d{4}-\d\d-\d\d · Record the grace-period ruling \(Dana Reyes, 2026-08-20\) · "
+                                r'adds <a class="idref" href="#R4">R4</a>; changes <a class="idref" href="#R2">R2</a>')
+        self.assertIn('Uncommitted edits · changes <a class="idref" href="#R1">R1</a>', since)
+        self.assertEqual(page.count("<h2>Changes since approval</h2>"), 1)
+        render.exclude_from_git(docs / render.PAGE)
+        render.exclude_from_git(docs / render.PAGE)
+        exclude = (self.tmp / ".git" / "info" / "exclude").read_text()
+        self.assertEqual(exclude.count("/docs/backend-design/design-review.html\n"), 1)
+
+    def test_touched_ids(self):
+        old = "- **R1** — a\n  - AC: x\n- **R2** — b\n| W1 | w |\n"
+        new = "- **R1** — a\n  - AC: y\n- **R3** — c\n| W1 | w |\n"
+        self.assertEqual(render.touched_ids(old, new, "requirements.md"), (["R3"], ["R1"], ["R2"]))
+
+    def test_split_by_feature_links_between_pages(self):
+        docs = self.tmp / "docs" / "backend-design"
+        (docs / "stock").mkdir(parents=True)
+        (docs / "plan.md").write_text("# Plan: depot\n\nSize: split by feature\nRun mode: gated\n"
+                                      "Reviewer: agent dispatch\n\n| Chunk | Code | Covers | Depends on | State |\n"
+                                      "|---|---|---|---|---|\n| foundation | CORE | x | — | built |\n"
+                                      "| stock | STK | y | foundation | in design |\n")
+        (docs / "open-items.md").write_text("# Open items: depot\n\n| Id | Question | Raised in | Blocks | Decide by | "
+                                            "Owner | Recommendation | Assumption in force |\n|---|---|---|---|---|---|---|---|\n")
+        (docs / "requirements.md").write_text("# Requirements: depot\n\nStatus: APPROVED · 2026-01-01 · approved by A\n"
+                                              "Form: design\nBuilds on: —\n\n- **CORE-R1** — a rule; see STK-R2.\n")
+        (docs / "stock" / "requirements.md").write_text("# Requirements: depot stock\n\nStatus: DRAFT · 2026-01-02\n"
+                                                        "Form: design\nBuilds on: CORE-R1\n\n- **STK-R2** — stock rule.\n")
+        site = site_for(docs)
+        self.assertEqual(site.findings, [])
+        root, area = (docs / render.PAGE).read_text(), (docs / "stock" / render.PAGE).read_text()
+        self.assertIn('<a class="idref" href="stock/design-review.html#STK-R2">STK-R2</a>', root)
+        self.assertIn('<a class="idref" href="../design-review.html#CORE-R1">CORE-R1</a>', area)
+        self.assertIn("<title>depot · stock · design review</title>", area)
+
+    def test_findings_name_source_problems(self):
+        docs = self.copy("rendering-design-docs")
+        req = docs / "requirements.md"
+        req.write_text(req.read_text().replace("See `open-items.md`.", "See R9.\n\n- **R1** — again."))
+        site = site_for(docs)
+        self.assertTrue(any("mentions R9, which no document defines" in f for f in site.findings))
+        self.assertTrue(any("R1 is defined again" in f for f in site.findings))
+
+    def test_scope_svg(self):
+        svg = ('<svg id="my-svg"><style>#my-svg .a{fill:url(#my-svg-g)}</style><g id="my-svg-g"/>'
+               '<path marker-end="url(#my-svg-g)" aria-labelledby="my-svg-t other"/></svg>')
+        out = render.scope_svg(svg, "d2-")
+        self.assertEqual(out, '<svg id="d2-my-svg"><style>#d2-my-svg .a{fill:url(#d2-my-svg-g)}</style>'
+                              '<g id="d2-my-svg-g"/><path marker-end="url(#d2-my-svg-g)" '
+                              'aria-labelledby="my-svg-t other"/></svg>')
+
+
+if __name__ == "__main__":
+    unittest.main()

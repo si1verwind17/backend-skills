@@ -47,7 +47,8 @@ gh skill install si1verwind17/backend-skills
 
 **Anything else:** copy the `skills/<name>/` directories into your agent's skills folder.
 
-No prerequisites for the skills themselves. `rendering-design-docs` needs Node 18 or later to render its page.
+No prerequisites for the skills themselves. `rendering-design-docs` runs its page generator with Python 3; with the
+Mermaid CLI (`mmdc`) installed, the page's diagrams work offline, and without it they load from a CDN.
 
 ## Skills
 
