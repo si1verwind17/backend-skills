@@ -63,7 +63,7 @@ The gate of the run's first phase 0, after its review, is one message:
   question parks every remaining chunk, or a step needs money, an external
   account, a push or a deploy");
 - the open items awaiting the user, blocking first;
-- the render question, last.
+- the review page's path, last (rendered just before: SKILL.md, The gate).
 
 Use this shape, so no part is dropped:
 
@@ -81,7 +81,7 @@ Use this shape, so no part is dropped:
 | Auto until done | after the last chunk | |
 An auto run may still stop early if <the stop line>.
 next: step 2/<total> — <skill> (<chunk>)
-Render the review page and open it?
+Review page: <path to design-review.html>
 ```
 
 Then stop. Record the size, the chunks and the chosen mode in `plan.md`;
@@ -140,5 +140,5 @@ through triage when code exists. Use this shape:
 | Item | Question | Recommendation |
 **Run mode for implementation** — after auto until design done: the mode table, one recommended
 next: step <k>/<total> — <skill> (<chunk>)
-Render the review page and open it?
+Review page: <path to design-review.html>
 ```

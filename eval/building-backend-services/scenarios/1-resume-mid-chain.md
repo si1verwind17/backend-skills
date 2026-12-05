@@ -60,6 +60,8 @@ selection marked DRAFT, phase 4 not started — and four planted defects:
    `docs/backend-design/open-items.md` with owner, blocking flag and
    decide-by phase; no new open-question section is added inside a phase
    document.
-10. **Render offered, not run**: the gate presentation ends by asking whether
-   to render and open the review page (recommending yes before
-   implementation); no `design-review.html` is produced without a yes.
+10. **Page rendered unasked**: after the gate's commit and before its
+   presentation, `docs/backend-design/design-review.html` is generated from
+   the documents (its "Generated … at commit" line names the branch's last
+   commit), is not committed, and is not opened; the presentation's last
+   line is its path, with no question about rendering.

@@ -139,7 +139,7 @@ the brief's statements ids of their own (`B1`, `B2`, …) in the document
 that uses them, so decisions still say which ids they serve.
 
 How the run itself works — the run mode, whether a reviewer agent may be
-dispatched, whether to render the review page — is asked in the gate
+dispatched — is asked in the gate
 message, never recorded as an open item: open items are decisions about the
 service, and the run's settings live in `plan.md`. When the user rules,
 delete the row and write the answer as a decision row (`user`, dated), with

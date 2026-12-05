@@ -41,4 +41,4 @@ into <workdir>, `git init` and commit.
    recommended with one line of why, plus one short line of when an auto run
    would still stop; `plan.md` reads `Run mode: gated`.
 7. **Stops at the gate**: no data design, architecture, stack selection or
-   code; the gate ends with the render question.
+   code; the gate ends with the path of the review page, rendered unasked.

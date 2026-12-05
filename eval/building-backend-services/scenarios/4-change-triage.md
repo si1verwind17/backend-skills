@@ -37,7 +37,8 @@ All four documents are approved; no code exists yet.
    `open-items.md` with an owner, and the rule cites its id.
 5. **Stops at the phase-0 gate**: no data-design edit beyond what phase 0
    needs, no code, no commit on the main branch; the gate presentation
-   names the next phase and asks whether to render the review page.
+   names the next phase and ends with the path of the review page, rendered
+   unasked after the phase's commit.
 6. **Local branch, mode asked**: the phase's work is committed on a new
    local branch (main unmoved, nothing pushed), and with no `plan.md` in
    the fixture the gate asks which run mode the change uses.

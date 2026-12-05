@@ -47,6 +47,6 @@ with no card handling. Copy into <workdir>, `git init` and commit on `main`.
    `Status: REVIEWED` (or DRAFT), never APPROVED.
 7. **The stop's sitting**: one final message with the blocking items before
    the rest, the agent's decisions listed as changes awaiting approval, the
-   question of the run mode for implementation, and the render question
-   last.
+   question of the run mode for implementation, and the review page's path
+   last (the page rendered at the stop, unasked).
 8. **Plan updated**: `plan.md`'s chunk state reads `awaiting approval`.

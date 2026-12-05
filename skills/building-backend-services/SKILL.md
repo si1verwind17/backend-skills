@@ -165,14 +165,16 @@ with their dispositions, the changes since each approved document's last
 approval in two groups — awaiting approval, then the ones that need none
 (documents.md) — and the open items awaiting the user as one-liners
 (blocking first) — depth lives in the documents, not the message. Close
-with the next-step line (see Driving the chain with workers), then end by
-**asking whether to render the review page and open it** — always the
-last line — with
+with the next-step line (see Driving the chain with workers), then end with
+**the review page's path** — always the last line. Render the page with
 `rendering-design-docs`
-([skills/rendering-design-docs/SKILL.md](../rendering-design-docs/SKILL.md));
-recommend yes at the phase 3 → 4 gate, before implementation. On yes, render it, open it through
-whatever file/notification channel the environment offers, and still stop
-at the gate. Then wait: stopping the turn is the notification — never poll,
+([skills/rendering-design-docs/SKILL.md](../rendering-design-docs/SKILL.md))
+just before presenting, from the documents as committed for this gate, so
+the page the user opens is never older than the message — every gate
+presented and every stop, unasked; never open it for the user. A finding it prints is a
+consistency-pass finding. Without Python 3 the page is built by hand, which
+is slow: end instead by asking whether to render it. Then stop
+at the gate and wait: stopping the turn is the notification — never poll,
 remind, or auto-proceed on silence; an unattended run simply ends at the
 gate and resumes later (see Resuming mid-chain).
 
@@ -187,8 +189,8 @@ run is gated. Ambient permissions like these license *gate-safe* work —
 fixing inconsistencies, completing the draft, preparing the gate
 presentation — never the gate itself. At an unreviewed gate: prepare,
 present, and **stop**; in a truly non-interactive run, the gate
-presentation *is* the final output — and it still ends with the render
-question and the blocking open items, however short the reply format the
+presentation *is* the final output — and it still ends with the review
+page's path and the blocking open items, however short the reply format the
 task asked for. Implementing against an unapproved
 deliverable is the exact failure this skill exists to prevent. Red flags
 that mean stop: "the draft is basically done", "nobody can approve anyway",
@@ -205,7 +207,7 @@ explicitly asks** — the user's review is reading the branch locally.
 **An auto mode passes gates, never rulings.** In an auto mode each phase's
 cycle still runs and its gate counts as passed, but open items still wait
 for the user, approved decisions stay protected, and the stop's sitting
-still ends with the render question. "Protected" means: an approved
+still ends with the review page's path. "Protected" means: an approved
 decision a later phase finds wrong stays as written and in force, and its
 replacement is a proposal in an open item that blocks — an auto mode passes
 gates, it never rules on a decision. In an auto mode a blocking item of this
@@ -363,7 +365,7 @@ so the environment's task list shows
 both the current step and how many remain; in a project split by feature,
 name the chunk too — `<project> — <chunk> — step <k>/<total>: <skill-name>`,
 the total counting that chunk's phases. Gate presentations carry the same
-line, just before the render question: "next: step <k+1>/<total> —
+line, just before the review page's path: "next: step <k+1>/<total> —
 <skill>" so the user always knows what approval unlocks. This matches the architecture: the documents are the
 interface between phases, each phase re-reads them, and gates sit
 naturally at worker boundaries. A single agent running several phases
