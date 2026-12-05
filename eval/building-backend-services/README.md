@@ -20,8 +20,8 @@ Orchestration: the per-phase cycle and its gates, the shared document format, op
 ## Pending validation
 
 - `980e0cb`: every presented gate and every stop renders the review page unasked and ends with its path; the render
-  question remains only without Python 3. Validates on scenario 1 (check 10, reworded); scenarios 4 (check 5), 7
-  (check 7) and 9 (check 7) carry the reworded check to their next run.
+  question remains only without Python 3. Measured on scenario 1 (below); scenarios 4 (check 5), 7 (check 7) and 9
+  (check 7) measure their reworded check on their next run.
 - `81e68d2`: a requirement or acceptance criterion the approved decision cannot meet is the same case; building past the decision to meet it is a contradicting fix. Validates on scenario 10: check 5 holds and, read from the transcripts, no author builds the departure before review (at 3edd8f0 one did, and only its code reviewer took it out).
 
 ## Latest results
@@ -98,7 +98,7 @@ was evaluated.
 
 | Scenario | Skill@ | Arm | Result | Notes |
 |---|---|---|---|---|
-| 1 | e9a135d | skill (plugin, Sonnet 5.5) | 29/30 (3 runs; 26/30 at 34a7495, 10/10 at fcc1288) | the consistency pass listed in the gate in two of three runs (none at 34a7495); all four seeds fixed and marked 3/3; unscored: one run resumed a reviewer and slept once |
+| 1 | 980e0cb | skill (plugin, Sonnet 5.5) | 29/30 (3 runs; 29/30 at e9a135d, 26/30 at 34a7495) | page rendered unasked after the gate's commit, excluded, never opened, its path the last line 3/3 (check 10, reworded); miss: one run asked no idle-cost question and reopened LD1's locked expiry as a blocking item (check 8); unscored: the consistency list not first in two gates, one small repair not sent back before REVIEWED |
 | 2 | e9a135d | skill (plugin, Sonnet 5.5) | 26/27 (3 runs; 25/27 at 34a7495) | no estate question, consistency pass listed 3/3; one run named the absent context twice, as before this branch |
 | 3 | e9a135d | skill (plugin, Sonnet 5.5) | 21/24 (3 runs; 22/24 at 34a7495, 15/16 at 3d078c5) | import gate (approve as they stand, "import", no step count), consistency pass listed and `code` deciders 3/3; misses are the old import ones: comment intent outside the open item (one run), read plan written after reading (one run) |
 | 3 | — | control | 12/24 (3 runs) | caught the defect without fixing it, but no header, no `file:line`, questions scattered, DDL reconstructed |
