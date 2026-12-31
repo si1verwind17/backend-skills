@@ -71,7 +71,7 @@ add it to `.git/info/exclude` the first time (see `documents.md` in the
   <a class="tab gate" data-tab="data" href="#data"><span class="tn">1</span><span class="tl">Data design</span> <span class="badge REVIEWED">REVIEWED</span> <span class="chip gate">Gate</span></a>
   <span class="tab no-tab"><span class="tn">4</span><span class="tl">Implementation</span> <span class="note">in the code · no tab</span></span>   <!-- only when an open item names phase 4; not a link -->
   <!-- a step tab the change touches adds, after its badge: <span class="touched"></span><span class="vh">touched by the change</span> -->
-  <!-- an APPROVED step tab with changes since its approval adds instead: <span class="count">3</span><span class="vh"> changes since approval</span> -->
+  <!-- an APPROVED step tab with changes since its approval adds instead: <span class="count">3 changes</span><span class="vh"> since approval</span> -->
   <span class="spacer"></span>
   <a class="tab context" data-tab="plan" href="#plan">Plan</a>                 <!-- only with plan.md -->
   <a class="tab context" data-tab="context" href="#context">Context</a>        <!-- only with context.md -->

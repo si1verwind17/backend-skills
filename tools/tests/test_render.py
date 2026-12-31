@@ -510,8 +510,8 @@ class Pages(unittest.TestCase):
         site_for(docs)
         page = (docs / render.PAGE).read_text()
         self.assertIn('<body data-gate="requirements">', page)
-        self.assertEqual(re.findall(r'<span class="count">(\d+)</span><span class="vh"> changes since approval</span>', page),
-                         ["3"])
+        self.assertEqual(re.findall(r'<span class="count">([^<]*)</span><span class="vh"> since approval</span>', page),
+                         ["3 changes"])
         self.assertIn('data-tab="requirements" data-changes="3" data-since="2026-08-14"', page)
         self.assertIn('<li id="R4" class="part new">', page)
         since = re.search(r"<h2>Changes since approval</h2>.*?</section>", page, re.S).group(0)
@@ -609,6 +609,7 @@ class Pages(unittest.TestCase):
         page = markup((docs / render.PAGE).read_text())
         self.assertIn('data-tab="requirements" data-changes="1"', page)
         self.assertIn('data-tab="data" data-changes="2"', page)
+        self.assertEqual(re.findall(r'<span class="count">([^<]*)</span>', page), ["1 change", "2 changes"])
         self.assertRegex(page, r'Move and edit · changes <a class="idref" href="#R1">R1</a>')
         self.assertEqual(site.findings, [])
 

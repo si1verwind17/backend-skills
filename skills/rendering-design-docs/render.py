@@ -1292,8 +1292,8 @@ class Page:
                      else '<span class="badge">no Status line</span>')
             marker = ""
             if s["count"]:
-                marker = (f' <span class="count">{s["count"]}</span><span class="vh"> '
-                          f'{"change" if s["count"] == 1 else "changes"} since approval</span>')
+                marker = (f' <span class="count">{s["count"]} {"change" if s["count"] == 1 else "changes"}</span>'
+                          '<span class="vh"> since approval</span>')
             elif s["file"] in parts["touched"]:
                 marker = ' <span class="touched"></span><span class="vh">touched by the change</span>'
             is_gate = s is gate

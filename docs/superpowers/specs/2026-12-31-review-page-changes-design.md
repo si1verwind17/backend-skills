@@ -31,7 +31,8 @@ page which changes need approval.
 - **Each changed part carries a word, never colour alone**: `New`, `Changed`, `Moved` or `Removed`. In a changed part, removed
   words are struck through and added words highlighted. A removed part shows its old text where it stood.
 - **A long changed row** shows the sentences that changed; the unchanged rest folds, open on a click.
-- **Each tab shows its number of changes**, in place of today's dot. No number means nothing changed.
+- **Each tab shows its number of changes in words** (`18 changes`), in the colour of `Changed`, in place of today's dot.
+  No badge means nothing changed.
 - **Data files** (dictionary, DDL, OpenAPI) are marked by line, unchanged stretches folded.
 - **A changed diagram** is labelled `Changed` and drawn as it is now, its changed source lines folded under the label;
   the old one is not drawn.

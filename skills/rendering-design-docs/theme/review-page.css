@@ -96,8 +96,8 @@ a:hover{text-decoration:underline;text-underline-offset:3px}
 .tab[aria-current="page"]{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.06),0 0 0 1px var(--line)}
 .tab[aria-current="page"] .tn{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
 .tab .touched{position:absolute;right:10px;top:14px;width:8px;height:8px;border-radius:50%;background:var(--teal)}
-.tab .count{position:absolute;right:10px;top:12px;min-width:22px;padding:3px 6px;border-radius:11px;text-align:center;
-  background:var(--teal);color:var(--teal-ink);font-size:.72rem;font-weight:700;line-height:1.2}
+.tab .count{position:absolute;right:10px;top:12px;padding:3px 7px;border-radius:6px;white-space:nowrap;
+  background:var(--rev);color:#fff;font-size:.7rem;font-weight:700;line-height:1.2}
 .tabs .spacer{height:18px;border-bottom:1px solid var(--line);margin:0 8px 14px}
 .tabs .spacer:nth-last-child(2){display:none}
 .tab.context,.tab.change{display:flex;padding-left:14px;font-style:italic;font-weight:500;color:var(--muted)}
@@ -178,7 +178,7 @@ main{grid-column:2;padding-bottom:48px;min-width:0}
 .mark:is(.new,.changed,.moved,.removed){display:inline-block;padding:3px 7px;border-radius:6px;font-size:.7rem;font-weight:700;line-height:1.2;
   letter-spacing:.02em;vertical-align:2px;white-space:nowrap;text-decoration:none;color:#fff}
 .mark.new{background:var(--ok)}.mark.changed{background:var(--rev)}.mark.moved{background:var(--link)}.mark.removed{background:var(--block)}
-@media (prefers-color-scheme:dark){.mark:is(.new,.changed,.moved,.removed){color:#0c1013}}
+@media (prefers-color-scheme:dark){.mark:is(.new,.changed,.moved,.removed),.tab .count{color:#0c1013}}
 .doc :is(td,th) > .mark{display:block;width:max-content;margin:0 0 6px}
 .doc div.part > .mark{margin:0 0 6px}
 ins.add{background:var(--ok-wash);text-decoration:underline;text-decoration-color:var(--ok);text-decoration-thickness:2px;text-underline-offset:3px;
