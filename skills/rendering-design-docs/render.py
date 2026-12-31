@@ -15,7 +15,7 @@ CDN, so diagrams need network; "auto", the default, is svg when mmdc is found an
 It checks its own output: each document's rendered text is compared, word by word, with its markdown.
 Prints each page written, then one line per finding (path: message).
 Exit status: 0 written, no finding; 1 written, with findings; 2 nothing written.
-Standard library only; the changes since an approval need git.
+Standard library only; the changes since an approval need git. changes.py, beside this file, compares versions.
 """
 import datetime
 import difflib
@@ -29,6 +29,9 @@ import sys
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
+
+sys.dont_write_bytecode = True  # no __pycache__ beside the installed skill
+from changes import Part, code_diff, compare, label, mark_words, old_cells  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 THEME = HERE / "theme"
@@ -90,7 +93,7 @@ def attr(text):
 def git(cwd, *args):
     try:
         r = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError):  # the last: a file that is not text
         return None
     return r.stdout if r.returncode == 0 else None
 
@@ -160,11 +163,15 @@ def fence_closer(fence):
 
 
 class Doc:
-    """Renders one markdown document. `page` resolves ids; `name` is the document's file name."""
+    """Renders one markdown document. `page` resolves ids; `name` is the document's file name. With `comparison`,
+    the parts that differ from the approved version are marked; `parts` lists every part as it is rendered."""
 
-    def __init__(self, page, name, path, defines=True):
+    def __init__(self, page, name, path, defines=True, comparison=None):
         self.page, self.name, self.path, self.defines = page, name, path, defines
         self.seq, self.own = 0, None
+        self.comparison, self.parts = comparison, []
+        self.depth, self.quoted = 0, False
+        self.pending = list(comparison.removed.get(-1, ())) if comparison else []  # removed parts not yet shown
 
     # -- ids --
     def define(self, raw):
@@ -185,15 +192,46 @@ class Doc:
             return esc(id_)
         return self.page.mention(id_, self.name)
 
+    # -- parts and their marks --
+    def part(self, kind, raw, id_=None, **shown):
+        """Records the part being rendered; returns its status and, for a changed one, what it was."""
+        if self.quoted:  # a quote is one part, whatever it holds
+            return "same", None
+        self.parts.append(Part(kind, raw, id_, self.depth, **shown))
+        if not self.comparison:
+            return "same", None
+        k = len(self.parts) - 1
+        self.pending += self.comparison.removed.get(k, ())
+        return self.comparison.status[k], self.comparison.old.get(k)
+
+    def text_part(self, kind, raw, content, id_=None):
+        """(attributes, content) of a part that is one run of text."""
+        status, old = self.part(kind, " ".join(raw.split()), id_, html=content)
+        if status == "same":
+            return "", content
+        return marks(status), f"{label(status)} {mark_words(old.html, content) if old else content}"
+
+    def removed_here(self):
+        """The removed parts that stood right after the block just rendered."""
+        n = 0
+        while n < len(self.pending) and (self.pending[n].depth > self.depth or self.pending[n].kind != "item"
+                                         and self.pending[n].depth == self.depth):
+            n += 1
+        here, self.pending = self.pending[:n], self.pending[n:]
+        return removed_html(here)
+
     # -- blocks --
     def render(self, text):
         return self.blocks(text.splitlines(), top=True)
 
-    def blocks(self, lines, tight=False, skip_def=False, top=False):
+    def blocks(self, lines, tight=False, lead=None, top=False):
+        """`lead` is given for a list item's content: its first text is the item's own, and `lead` gets its marks."""
         out, i, n = [], 0, len(lines)
         after_h1 = False
         started = False
         while i < n:
+            if self.pending and not self.quoted:
+                out.append(self.removed_here())
             line = lines[i]
             if not line.strip():
                 i += 1
@@ -201,15 +239,15 @@ class Doc:
             if started:
                 self.own = None  # an id is the definition only in the block it opens
             started = True
-            first, skip_def = skip_def, False
+            first, lead = lead, None
             m = opens_fence(line)
             if m:
                 indent, fence = len(m.group(1)), m.group(2)
                 info = m.group(3).strip().split()[0] if m.group(3).strip() else ""
                 closer, body, i = fence_closer(fence), [], i + 1
                 while i < n and not closer.match(lines[i]):
-                    lead = len(lines[i]) - len(lines[i].lstrip(" "))
-                    body.append(lines[i][min(indent, lead):])
+                    spaces = len(lines[i]) - len(lines[i].lstrip(" "))
+                    body.append(lines[i][min(indent, spaces):])
                     i += 1
                 i += 1
                 out.append(self.code(info, "\n".join(body)))
@@ -223,8 +261,9 @@ class Doc:
             m = HEADING.match(line)
             if m:
                 level, text = len(m.group(1)), m.group(2) or ""
-                id_attr = "" if first else self.define(line)
-                out.append(f"<h{level}{id_attr}>{self.inline(text)}</h{level}>")
+                id_attr = "" if first is not None else self.define(line)
+                cls, shown = self.text_part("h", f"{level} {text}", self.inline(text), defined_id(line, self.name))
+                out.append(f"<h{level}{id_attr}{cls}>{shown}</h{level}>")
                 after_h1 = level == 1 and top
                 i += 1
                 continue
@@ -245,7 +284,11 @@ class Doc:
                     q = QUOTE.match(lines[i])
                     body.append(q.group(1) if q else lines[i])
                     i += 1
-                out.append("<blockquote>" + self.blocks(body) + "</blockquote>")
+                nested, self.quoted = self.quoted, True
+                content = self.blocks(body)
+                self.quoted = nested
+                cls, content = self.text_part("quote", "\n".join(body), content)
+                out.append(f"<blockquote{cls}>{content}</blockquote>")
                 after_h1 = False
                 continue
             if ITEM.match(line) and not RULE.match(line):
@@ -266,19 +309,27 @@ class Doc:
                 i += 1
             text = "\n".join(l.lstrip() for l in para).rstrip()
             if level:
-                id_attr = "" if first else self.define(para[0])
-                out.append(f"<h{level}{id_attr}>{self.inline(text)}</h{level}>")
+                id_attr = "" if first is not None else self.define(para[0])
+                cls, shown = self.text_part("h", f"{level} {text}", self.inline(text), defined_id(para[0], self.name))
+                out.append(f"<h{level}{id_attr}{cls}>{shown}</h{level}>")
                 after_h1 = level == 1 and top
                 continue
             if after_h1 and all(HEADER_LINE.match(l.strip()) for l in para):
                 out.append('<p class="header-lines">' + "\n".join(self.inline(l.strip()) for l in para) + "</p>")
-            elif tight:
-                out.append(self.inline(text))
+            elif first is not None:
+                status, old = self.part("item", " ".join(text.split()), first.get("id"), html=self.inline(text))
+                first["status"] = status
+                shown = self.parts[-1].html if not self.quoted else self.inline(text)
+                shown = mark_words(old.html, shown) if old else shown
+                out.append(shown if tight else f"<p>{shown}</p>")
             else:
-                id_attr = "" if first else self.define(para[0])
-                out.append(f"<p{id_attr}>{self.inline(text)}</p>")
+                id_attr = "" if tight else self.define(para[0])
+                cls, shown = self.text_part("p", text, self.inline(text), defined_id(para[0], self.name))
+                out.append(shown if tight and not cls else f"<p{id_attr}{cls}>{shown}</p>")
             after_h1 = False
-        return "\n".join(out)
+        if self.pending and not self.quoted:
+            out.append(self.removed_here())
+        return "\n".join(x for x in out if x)
 
     def interrupts(self, lines, i):
         line = lines[i]
@@ -290,7 +341,7 @@ class Doc:
         return table_start(lines, i)
 
     def table(self, lines, i):
-        head = split_cells(lines[i])
+        header, head = lines[i], split_cells(lines[i])
         aligns = []
         for c in split_cells(lines[i + 1]):
             aligns.append("center" if c.startswith(":") and c.endswith(":") else
@@ -306,17 +357,39 @@ class Doc:
             for k, v in enumerate(values):
                 a = aligns[k] if k < len(aligns) else ""
                 style = f' style="text-align:{a}"' if a else ""
-                out.append(f"<{tag}{style}>{self.inline(v)}</{tag}>")
+                out.append(f"<{tag}{style}>{v}</{tag}>")
             return "".join(out)
 
-        body = []
-        for raw in rows:
+        def row(kind, raw, tag, id_=None):
             values = split_cells(raw)
             values += [""] * (len(head) - len(values))
-            body.append(f"<tr{self.define(raw)}>{cells(values, 'td')}</tr>")
+            id_attr = self.define(raw) if kind == "row" else ""
+            shown = [self.inline(v) for v in values]
             self.own = None
-        return (f"<table><thead><tr>{cells(head, 'th')}</tr></thead>"
-                f"<tbody>{''.join(body)}</tbody></table>"), i
+            status, old = self.part(kind, " | ".join(" ".join(v.split()) for v in values), id_, cells=shown,
+                                    columns=head, head=names)
+            if status == "same" or (kind == "head" and status == "new"):  # a new table is marked on its rows
+                return f"<tr{id_attr}>{cells(shown, tag)}</tr>"
+            if old:
+                was = old_cells(old.cells, old.columns, head)
+                was += [""] * (len(shown) - len(was))
+                shown = [v if v == w else mark_words(w, v) for v, w in zip(shown, was)]
+            shown[0] = label(status) + shown[0]
+            return f"<tr{id_attr}{marks(status)}>{cells(shown, tag)}</tr>"
+
+        def removed_rows():
+            out = []
+            while self.pending and not self.quoted and self.pending[0].kind == "row":
+                p = self.pending.pop(0)
+                out.append(removed_row(old_cells(p.cells, p.columns, head)))
+            return "".join(out)
+
+        names = [self.inline(v) for v in head]
+        top = row("head", header, "th")
+        body = [removed_rows()]
+        for raw in rows:
+            body.append(row("row", raw, "td", defined_id(raw, self.name)) + removed_rows())
+        return f"<table><thead>{top}</thead><tbody>{''.join(body)}</tbody></table>", i
 
     def list(self, lines, i):
         m = ITEM.match(lines[i])
@@ -367,18 +440,36 @@ class Doc:
             items.append((raw, body))
         tag = "ol" if ordered else "ul"
         start_attr = f' start="{start}"' if ordered and start != 1 else ""
-        parts = []
+        out = []
+        self.depth += 1
         for raw, body in items:
-            id_attr = self.define(raw)
-            parts.append(f"<li{id_attr}>{self.blocks(body, tight=not loose, skip_def=True)}</li>")
+            id_attr, lead = self.define(raw), {"id": defined_id(raw, self.name)}
+            content = self.blocks(body, tight=not loose, lead=lead)
+            status = lead.get("status", "same")
+            out.append(f"<li{id_attr}>{content}</li>" if status == "same" else
+                       f"<li{id_attr}{marks(status)}>{label(status)} {content}</li>")
             self.own = None
-        return f"<{tag}{start_attr}>" + "".join(parts) + f"</{tag}>", i
+            while self.pending and not self.quoted and (self.pending[0].kind, self.pending[0].depth) == ("item", self.depth):
+                n = 1 + next((k for k, p in enumerate(self.pending[1:]) if not in_item(p, self.pending[0])),
+                             len(self.pending) - 1)
+                out.append(removed_item(self.pending[:n]))
+                self.pending = self.pending[n:]
+        self.depth -= 1
+        return f"<{tag}{start_attr}>" + "".join(out) + f"</{tag}>", i
 
     def code(self, info, body):
         if info.lower() == "mermaid":
-            return self.page.diagram(body, self.name)
+            status, _ = self.part("diagram", body)
+            figure = self.page.diagram(body, self.name)
+            return figure if status == "same" else f"<div{marks(status)}>{label(status)}{figure}</div>"
+        status, old = self.part("code", f"{info}\n{body}", html=esc(body))
         cls = f' class="language-{attr(info)}"' if info else ""
-        return f"<pre><code{cls}>{esc(body)}</code></pre>"
+        block = f"<pre><code{cls}>{esc(body)}</code></pre>"
+        if status == "same":
+            return block
+        if old:
+            block = code_diff(old.raw.split("\n", 1)[1], body, info, parts=False)[0]
+        return f"<div{marks(status)}>{label(status)}{block}</div>"
 
     # -- inline --
     def inline(self, text, ids=True):
@@ -480,8 +571,85 @@ class Doc:
 
 # -- the text check --
 
+# -- marks: how a part that differs from the approved version is shown --
+
+def marks(status):
+    return f' class="part {status}"'
+
+
+def in_item(part, item):
+    """Whether a removed part belongs to the removed list item before it."""
+    return part.depth > item.depth or (part.depth == item.depth and part.kind != "item")
+
+
+def removed_row(cells):
+    cells = [label("removed") + (cells[0] if cells else "")] + list(cells[1:])
+    return f"<tr{marks('removed')}>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
+
+
+def removed_item(parts):
+    return f"<li{marks('removed')}>{label('removed')} {parts[0].html}{removed_html(parts[1:])}</li>"
+
+
+def removed_html(parts):
+    """Removed parts as they stood: rows under their table's header, items in a list; a heading as plain text, so
+    that it stays out of the outline."""
+    out, i = [], 0
+    while i < len(parts):
+        p, j = parts[i], i + 1
+        if p.kind in ("head", "row"):
+            while j < len(parts) and parts[j].kind == "row" and parts[j].head is p.head:
+                j += 1
+            rows = "".join(removed_row(r.cells) for r in parts[i:j] if r.kind == "row")
+            if rows:
+                head = "".join(f"<th>{c}</th>" for c in p.head)
+                out.append(f'<table class="removed"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>')
+        elif p.kind == "item":
+            while j < len(parts) and in_item(parts[j], p):
+                j += 1
+            out.append(f"<ul>{removed_item(parts[i:j])}</ul>")
+        elif p.kind == "code":
+            out.append(f"<div{marks('removed')}>{label('removed')}<pre><code>{p.html}</code></pre></div>")
+        elif p.kind == "quote":
+            out.append(f"<blockquote{marks('removed')}>{label('removed')} {p.html}</blockquote>")
+        else:
+            cls = ' class="part removed heading"' if p.kind == "h" else marks("removed")
+            out.append(f"<p{cls}>{label('removed')} {p.html or 'A diagram'}</p>")
+        i = j
+    return "".join(out)
+
+
+class Unlinked:
+    """Stands in for the page while a document is only listed into its parts: no links, no findings, no diagrams."""
+    pass_ = 1
+
+    def __init__(self):
+        self.site = self
+
+    def claim(self, *_):
+        return False
+
+    def mention(self, id_, _doc):
+        return esc(id_)
+
+    def diagram(self, *_):
+        return ""
+
+
+def compare_documents(old, new, name):
+    listed = []
+    for text in (old, new):
+        doc = Doc(Unlinked(), name, None)
+        doc.render(text)
+        listed.append(doc.parts)
+    return compare(*listed)
+
+
+# -- the text check --
+
 class TextOf(HTMLParser):
     VOID = {"br", "img", "hr", "input", "meta", "link", "col", "wbr"}
+    NOT_SOURCE = {"cut", "mark", "removed"}  # what the marks add to the document's own text
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -493,7 +661,9 @@ class TextOf(HTMLParser):
             self.parts.append(" " + (a.get("alt") or "") + " ")
         if tag in self.VOID:
             return
-        if self.skip or tag in ("svg", "style", "script") or (tag == "figure" and "diagram" in (a.get("class") or "")):
+        classes = set((a.get("class") or "").split())
+        if self.skip or tag in ("svg", "style", "script") or (tag == "figure" and "diagram" in classes) \
+                or classes & self.NOT_SOURCE:
             self.skip += 1
         else:
             self.parts.append(" ")
@@ -614,19 +784,42 @@ def head_line(text, key):
     return next((l.strip() for l in text.splitlines()[:8] if l.startswith(key)), "")
 
 
-def changes_since_approval(path):
-    """(approval commit, approval date, [(date, subject, ids)], uncommitted ids or None), or None."""
-    top = git(path.parent, "rev-parse", "--show-toplevel")
-    if not top:
-        return None
-    top = Path(top.strip())
-    rel = path.resolve().relative_to(top.resolve()).as_posix()
-    status = head_line(path.read_text(), "Status:")
-    approval = (git(top, "log", "-1", "--format=%h", "-S", status, "--", rel) or "").strip()
-    if not approval:
-        return None
+class Approval:
+    """The commit that last approved a document: the one that set its Status line."""
+
+    def __init__(self, top, commit, date):
+        self.top, self.commit, self.date = top, commit, date
+
+    @classmethod
+    def of(cls, path):
+        top = git(path.parent, "rev-parse", "--show-toplevel")
+        if not top:
+            return None
+        top = Path(top.strip())
+        status = head_line(path.read_text(), "Status:")
+        commit = (git(top, "log", "-1", "--format=%h", "-S", status, "--", cls.rel(top, path)) or "").strip()
+        m = re.search(r"APPROVED\s*·\s*([^·]*[^·\s])", status)
+        return cls(top, commit, m.group(1) if m else "") if commit else None
+
+    @staticmethod
+    def rel(top, path):
+        return path.resolve().relative_to(top.resolve()).as_posix()
+
+    def text(self, path):
+        """The file as approved; None when it did not exist."""
+        return git(self.top, "show", f"{self.commit}:{self.rel(self.top, path)}")
+
+    def files(self, folder):
+        names = git(self.top, "ls-tree", "-r", "-z", "--name-only", self.commit, "--", self.rel(self.top, folder) + "/")
+        return [self.top / n for n in (names or "").split("\0") if n]
+
+
+def changes_since_approval(path, approval, data=()):
+    """([(date, subject, ids)], uncommitted ids or None): the edits to a document and its data files."""
+    top, rel = approval.top, approval.rel(approval.top, path)
+    data = [approval.rel(top, p) for p in data]
     entries = []
-    log = git(top, "log", "--format=%h%x09%ad%x09%s", "--date=short", f"{approval}..HEAD", "--", rel) or ""
+    log = git(top, "log", "--format=%h%x09%ad%x09%s", "--date=short", f"{approval.commit}..HEAD", "--", rel, *data) or ""
     for line in log.splitlines():
         h, date, subject = line.split("\t", 2)
         old = git(top, "show", f"{h}^:{rel}") or ""
@@ -635,8 +828,9 @@ def changes_since_approval(path):
     committed = git(top, "show", f"HEAD:{rel}")
     current = path.read_text()
     uncommitted = touched_ids(committed, current, path.name) if committed is not None and committed != current else None
-    m = re.search(r"APPROVED\s*·\s*([^·]*[^·\s])", status)
-    return approval, (m.group(1) if m else ""), entries, uncommitted
+    if uncommitted is None and data and (git(top, "status", "--porcelain", "--", *data) or "").strip():
+        uncommitted = [], [], []
+    return entries, uncommitted
 
 
 # -- open items --
@@ -740,7 +934,7 @@ class Site:
         self.context = root / "context.md"
         self.open_items_path = root / "open-items.md"
         self.open_items = parse_open_items(self.open_items_path) if self.open_items_path.exists() else None
-        self.changes = sorted(p for p in (root / "changes").glob("*.md")) if (root / "changes").is_dir() else []
+        self.changes = sorted((root / "changes").glob("*.md"), reverse=True)  # named by date: the newest first
         self.top = (git(root, "rev-parse", "--show-toplevel") or "").strip() or None
         self.service = self.service_name()
         folders = [root] if any((root / f).exists() for _, f, _, _ in STEPS) else []
@@ -816,7 +1010,7 @@ class Page:
     def __init__(self, site, folder):
         self.site, self.folder = site, folder
         self.out = folder / PAGE
-        self.diagrams, self.html = [], ""
+        self.diagrams, self.html, self.approvals = [], "", {}
         self.area = None if folder == site.root else folder.name
 
     def rel_href(self, other):
@@ -840,10 +1034,10 @@ class Page:
         self.diagrams.append((src, doc))
         return f"\x01DIAGRAM{len(self.diagrams) - 1}\x01"
 
-    def doc_html(self, path, defines=True, name=None):
+    def doc_html(self, path, defines=True, name=None, comparison=None):
         name = name or path.name
         text = path.read_text()
-        fragment = Doc(self, name, path, defines).render(text)
+        fragment = Doc(self, name, path, defines, comparison).render(text)
         if self.site.pass_ == 2:
             note = text_check(text, re.sub(r"\x01DIAGRAM\d+\x01", "", fragment))
             if note:
@@ -863,12 +1057,13 @@ class Page:
             status = m.group(1) if m else None
             if not status and site.pass_ == 2:
                 site.find(path, "no Status line: the tab shows no status")
-            changes = changes_since_approval(path) if status == "APPROVED" else None
-            changed = bool(changes and (changes[2] or changes[3]))
-            steps.append(dict(key=key, file=fname, path=path, phase=phase, name=name, status=status,
-                              changes=changes, changed=changed, html=self.doc_html(path)))
+            steps.append(dict(key=key, file=fname, path=path, phase=phase, name=name, status=status))
+        homes = self.data_homes(steps)
+        for s in steps:
+            approved = self.since_approval(s, homes.get(s["key"], []))
+            s.update(approved, html=self.doc_html(s["path"], comparison=approved["comparison"]))
         self.steps = steps
-        gate = next((s for s in steps if s["status"] != "APPROVED" or s["changed"]), steps[-1] if steps else None)
+        gate = next((s for s in steps if s["status"] != "APPROVED" or s["count"]), steps[-1] if steps else None)
         self.gate = gate
         change_html = [self.doc_html(p, defines=False, name=f"changes/{p.name}") for p in site.changes]
         touched = set()
@@ -881,7 +1076,30 @@ class Page:
         context_html = self.doc_html(site.context, defines=False) if site.context.exists() else None
         items = self.items_html(steps, gate)
         return dict(steps=steps, gate=gate, change=change_html, touched=touched, plan=plan_html,
-                    context=context_html, items=items, data=self.data_files(steps))
+                    context=context_html, items=items)
+
+    def since_approval(self, step, data):
+        """What an APPROVED step has that its approval did not: the commits, the parts, the data files, the count.
+        The same in both passes, so it is worked out once."""
+        if step["key"] in self.approvals:
+            return self.approvals[step["key"]]
+        path, comparison, commits = step["path"], None, None
+        approval = Approval.of(path) if step["status"] == "APPROVED" else None
+        old = approval.text(path) if approval else None
+        if old is None:
+            approval = None
+        else:
+            comparison = compare_documents(old, path.read_text(), path.name)
+            text = old + path.read_text()
+            data = data + [p for p in approval.files(self.folder)
+                           if not p.exists() and self.is_data(p) and self.home_of(p, {step["key"]: text})
+                           and approval.text(p) is not None]
+            commits = changes_since_approval(path, approval, data)
+        shown = [self.data_html(p, approval) for p in sorted(data)]
+        result = dict(approval=approval, commits=commits, comparison=comparison, data="".join(h for h, _ in shown),
+                      count=(comparison.count if comparison else 0) + sum(n for _, n in shown))
+        self.approvals[step["key"]] = result
+        return result
 
     def items_html(self, steps, gate):
         site = self.site
@@ -920,41 +1138,56 @@ class Page:
                     f'<span class="oi-id">{esc(id_)}</span> {q}</summary>{dl}</details></li>')))
         return dict(owed=owed, later=later, banner=banner, no_tab=no_tab_phases)
 
-    def data_files(self, steps):
-        """The data files of this page's folder, attached to the step that cites them."""
-        site = self.site
-        skip = {p.folder for p in site.pages if self.folder in p.folder.parents} | {site.root / "changes"}
-        files = []
+    def is_data(self, path):
+        """Whether a file of this page's folder is shown with a step: not a document, hidden, or another page's."""
+        rel = path.relative_to(self.folder) if path.is_relative_to(self.folder) else \
+            path.relative_to(self.folder.resolve())
+        path = self.folder / rel
+        others = {p.folder for p in self.site.pages if self.folder in p.folder.parents} | {self.site.root / "changes"}
+        return (path.suffix not in (".md", ".html") and not any(part.startswith(".") for part in rel.parts)
+                and not others & set(path.parents))
+
+    def home_of(self, path, texts):
+        """The key of the step a data file belongs to, among `texts` (step key -> its document's text), or None."""
+        folder = self.folder if path.is_relative_to(self.folder) else self.folder.resolve()
+        rel = path.relative_to(folder).as_posix()
+        if path.name == "data-dictionary.yaml" or rel.split("/")[0] in ("ddl", "schema"):
+            return "data" if "data" in texts else None
+        return next((key for key, text in texts.items() if rel in text or path.name in text), None)
+
+    def data_homes(self, steps):
+        """The data files of this page's folder, by the step that cites them."""
+        site, texts, homes = self.site, {s["key"]: s["path"].read_text() for s in steps}, {}
         for p in sorted(self.folder.rglob("*")):
-            hidden = any(part.startswith(".") for part in p.relative_to(self.folder).parts)
-            if not p.is_file() or p.suffix in (".md", ".html") or hidden:
+            if not p.is_file() or not self.is_data(p):
                 continue
-            if any(d in p.parents for d in skip):
-                continue
-            files.append(p)
-        attached = {}
-        for p in files:
-            rel = p.relative_to(self.folder).as_posix()
-            home = None
-            if p.name == "data-dictionary.yaml" or rel.split("/")[0] in ("ddl", "schema"):
-                home = "data"
-            else:
-                home = next((s["key"] for s in steps if rel in s["path"].read_text() or p.name in s["path"].read_text()),
-                            None)
-            if home not in {s["key"] for s in steps}:
+            home = self.home_of(p, texts)
+            if home is None:
                 if site.pass_ == 2:
                     site.find(p, "cited by no step document present: not shown on the page")
                 continue
             try:
-                body = p.read_text()
+                p.read_text()
             except UnicodeDecodeError:
                 if site.pass_ == 2:
                     site.find(p, "not text: not shown on the page")
                 continue
-            lang = LANGS.get(p.suffix.lower(), "")
-            cls = f' class="language-{lang}"' if lang else ""
-            attached.setdefault(home, []).append(f"<h2>{esc(rel)}</h2><pre><code{cls}>{esc(body)}</code></pre>")
-        return attached
+            homes.setdefault(home, []).append(p)
+        return homes
+
+    def data_html(self, path, approval):
+        """(html, changes) of a data file, marked against the approved one when there is an approval."""
+        folder = self.folder if path.is_relative_to(self.folder) else self.folder.resolve()
+        title = f"<h2>{esc(path.relative_to(folder).as_posix())}</h2>"
+        lang = LANGS.get(path.suffix.lower(), "")
+        new = path.read_text() if path.exists() else ""
+        old = (approval.text(path) or "") if approval else new
+        if old != new:
+            block, count = code_diff(old, new, lang)
+            if count:
+                return title + block, count
+        cls = f' class="language-{lang}"' if lang else ""
+        return f"{title}<pre><code{cls}>{esc(new)}</code></pre>", 0
 
     def finish(self, figures, offline):
         self.offline = offline
@@ -1014,12 +1247,12 @@ class Page:
         for s in steps:
             badge = (f'<span class="badge {s["status"]}">{s["status"]}</span>' if s["status"]
                      else '<span class="badge">no Status line</span>')
-            why = []
-            if s["file"] in parts["touched"]:
-                why.append("touched by the change")
-            if s["changed"]:
-                why.append("changes since approval")
-            marker = f' <span class="touched"></span><span class="vh">{" · ".join(why)}</span>' if why else ""
+            marker = ""
+            if s["count"]:
+                marker = (f' <span class="count">{s["count"]}</span><span class="vh"> '
+                          f'{"change" if s["count"] == 1 else "changes"} since approval</span>')
+            elif s["file"] in parts["touched"]:
+                marker = ' <span class="touched"></span><span class="vh">touched by the change</span>'
             is_gate = s is gate
             chip = ' <span class="chip gate">Gate</span>' if is_gate else ""
             nav.append(f'<a class="tab{" gate" if is_gate else ""}" data-tab="{s["key"]}" href="#{s["key"]}">'
@@ -1036,7 +1269,7 @@ class Page:
         panels = []
         if parts["change"]:
             panels.append('<section class="panel" data-tab="change">\n<div class="panel-head"><span class="pn">Change</span></div>\n'
-                          + "".join(f'<div class="doc">\n{h}\n</div>\n' for h in parts["change"]) + "</section>")
+                          + self.change_files(parts["change"]) + "</section>")
         for s in steps:
             owed = sorted(items["owed"].get(s["phase"], []), key=lambda x: not x[0])
             body = "".join(h for _, h in owed) or '<p class="none">None.</p>'
@@ -1055,18 +1288,19 @@ class Page:
                 later = '<div class="later"><h3>Due at later phases</h3>' + "".join(groups) + "</div>"
             owed_html = f'<section class="owed"><h2>Decisions owed at this phase</h2>{body}{later}</section>'
             since = ""
-            if s["changed"]:
-                commit_, date, entries, uncommitted = s["changes"]
+            if s["commits"] and (s["commits"][0] or s["commits"][1] is not None):
+                approval, (entries, uncommitted) = s["approval"], s["commits"]
                 lines = []
                 for d, subject, ids in entries:
                     lines.append(f"<li>{esc(d)} · {esc(subject)}{self.ids_note(ids)}</li>")
                 if uncommitted is not None:
                     lines.append(f"<li>Uncommitted edits{self.ids_note(uncommitted)}</li>")
                 since = (f'<section class="owed"><h2>Changes since approval</h2>'
-                         f"<p>Since APPROVED · {esc(date)} · commit {esc(commit_)}</p><ul>{''.join(lines)}</ul></section>")
+                         f"<p>Since APPROVED · {esc(approval.date)} · commit {esc(approval.commit)}</p><ul>{''.join(lines)}</ul></section>")
             badge = f'<span class="badge {s["status"]}">{s["status"]}</span>' if s["status"] else ""
-            data = "".join(parts["data"].get(s["key"], []))
-            panels.append(f'<section class="panel" data-tab="{s["key"]}">\n<div class="panel-head"><span>Phase {s["phase"]}</span>'
+            data = s["data"]
+            counted = f' data-changes="{s["count"]}" data-since="{attr(s["approval"].date)}"' if s["count"] else ""
+            panels.append(f'<section class="panel" data-tab="{s["key"]}"{counted}>\n<div class="panel-head"><span>Phase {s["phase"]}</span>'
                           f'<span class="pn">{s["name"]}</span>{badge}</div>\n{owed_html}\n{since}\n'
                           f'<div class="doc">\n{s["html"]}\n{data}\n</div>\n</section>')
         if parts["plan"] is not None:
@@ -1128,6 +1362,13 @@ class Page:
         tmp = self.out.with_name(f".{PAGE}.tmp")
         tmp.write_text(page)
         tmp.replace(self.out)
+
+    def change_files(self, fragments):
+        """The files under changes/, newest first; of several, only the newest is open."""
+        if len(fragments) == 1:
+            return f'<div class="doc">\n{fragments[0]}\n</div>\n'
+        return "".join(f'<details class="doc change-file"{"" if k else " open"}><summary>{esc(p.name)}</summary>\n{h}\n'
+                       "</details>\n" for k, (p, h) in enumerate(zip(self.site.changes, fragments)))
 
     def ids_note(self, ids):
         adds, changes, removes = ids

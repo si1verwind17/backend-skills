@@ -4,13 +4,16 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("render", ROOT / "skills" / "rendering-design-docs" / "render.py")
+SKILL = ROOT / "skills" / "rendering-design-docs"
+sys.path.insert(0, str(SKILL))  # render.py imports the module beside it
+SPEC = importlib.util.spec_from_file_location("render", SKILL / "render.py")
 render = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(render)
 FIXTURES = ROOT / "eval" / "fixtures"
@@ -230,6 +233,130 @@ def site_for(folder, mode="cdn"):
     return site
 
 
+class Marks(unittest.TestCase):
+    """One document against its approved version."""
+
+    def marked(self, old, new, name="requirements.md"):
+        old, new = textwrap.dedent(old), textwrap.dedent(new)
+        page = Fake(render.MENTION.findall(new))
+        comparison = render.compare_documents(old, new, name)
+        out = render.Doc(page, name, None, comparison=comparison).render(new)
+        self.assertIsNone(render.text_check(new, re.sub(r"\x01DIAGRAM\d+\x01", "", out)))
+        return out, comparison.count
+
+    def test_rows(self):
+        out, count = self.marked("""\
+            | Id | Rule |
+            |---|---|
+            | R1 | Never reweighted |
+            | R2 | Gone |
+            | R3 | Stays |
+            """, """\
+            | Id | Rule |
+            |---|---|
+            | R1 | Never trimmed |
+            | R3 | Stays |
+            | R4 | Brand new |
+            """)
+        self.assertEqual(count, 3)
+        self.assertIn('<tr id="R1" class="part changed"><td><span class="mark changed">Changed</span>', out)
+        self.assertIn('Never <del class="cut">reweighted</del> <ins class="add">trimmed</ins>', out)
+        self.assertRegex(out, r'</tr><tr class="part removed"><td><span class="mark removed">Removed</span>R2</td>'
+                              r'<td>Gone</td></tr><tr id="R3">')
+        self.assertIn('<tr id="R4" class="part new"><td><span class="mark new">New</span>', out)
+
+    def test_a_text_with_no_id(self):
+        out, count = self.marked("## Scope\n\nThe service rents lockers by the hour.\n\nOther text.\n",
+                                 "## Scope\n\nThe service rents lockers by the day.\n\nOther text.\n")
+        self.assertEqual(count, 1)
+        self.assertIn('<p class="part changed"><span class="mark changed">Changed</span> The service', out)
+        self.assertIn("<h2>Scope</h2>", out)
+
+    def test_rewrapping_a_paragraph_is_no_change(self):
+        self.assertEqual(self.marked("one two\nthree\n", "one\ntwo three\n")[1], 0)
+
+    def test_header_lines_are_no_change(self):
+        head = "# Requirements: depot\nStatus: APPROVED · {}\nForm: design\nBuilds on: {}\n\nText.\n"
+        out, count = self.marked(head.format("2026-01-01", "R1"), head.format("2026-01-02", "R1, R2"))
+        self.assertEqual(count, 0)
+        self.assertNotIn("part", out)
+
+    def test_items_mark_only_the_item_that_changed(self):
+        out, count = self.marked("""\
+            - **R1** — a rule
+              - AC: opens at nine
+              - AC: closes at five
+              - AC: never on Sunday
+            - **R2** — another
+            """, """\
+            - **R1** — a rule
+              - AC: opens at ten
+              - AC: never on Sunday
+            - **R3** — a third
+            """)
+        self.assertEqual(count, 4)
+        self.assertIn('<li id="R1"><strong>R1</strong>', out)
+        self.assertIn('<li class="part changed"><span class="mark changed">Changed</span> AC: opens at', out)
+        nested = out[out.index("<ul><li class"):out.index("</ul>")]
+        self.assertIn('<li class="part removed"><span class="mark removed">Removed</span> AC: closes at five</li>', nested)
+        self.assertNotIn("R2", nested)
+        self.assertIn('<li class="part removed"><span class="mark removed">Removed</span> <strong>', out)
+
+    def test_removed_table_heading_and_text(self):
+        out, count = self.marked("""\
+            Intro.
+
+            ## Old part
+
+            Old words.
+
+            | A | B |
+            |---|---|
+            | 1 | 2 |
+
+            - gone
+              - deeper
+
+            ## Kept
+            """, "Intro.\n\n## Kept\n")
+        self.assertEqual(count, 5)
+        self.assertLess(out.index("Old words."), out.index("<h2>Kept</h2>"))
+        self.assertIn("<th>A</th>", out)
+        self.assertNotIn("<h2>Old part", out)
+        self.assertEqual(out.count('<table class="removed">'), 1)
+
+    def test_a_table_that_gains_a_column(self):
+        out, count = self.marked("| Id | Why |\n|---|---|\n| R1 | because |\n| R2 | so |\n",
+                                 "| Id | Who | Why |\n|---|---|---|\n| R1 | user | because |\n| R2 | agent | so |\n")
+        self.assertEqual(count, 3)
+        self.assertNotIn("removed", out)
+        self.assertIn('<td><ins class="add">user</ins></td><td>because</td>', out)
+
+    def test_a_change_inside_code_and_beside_a_pipe(self):
+        out, _ = self.marked("| R1 | call `a\\|b` and `GET /x` |\n|---|---|\n| R1 | call `a\\|b` and `GET /x` |\n",
+                             "| R1 | call `a\\|b` and `GET /x` |\n|---|---|\n| R1 | call `a\\|b` and `PUT /x` |\n")
+        self.assertIn("<code>a|b</code>", out)
+        self.assertIn('<ins class="add">PUT</ins>', out)
+
+    def test_code_and_diagrams(self):
+        out, count = self.marked("```sql\nselect 1\n```\n\n```mermaid\nflowchart LR\n A-->B\n```\n",
+                                 "```sql\nselect 2\n```\n\n```mermaid\nflowchart LR\n A-->C\n```\n")
+        self.assertEqual(count, 2)
+        self.assertIn('<del class="cut">select 1</del>\n<ins class="add">select 2</ins>', out)
+        self.assertRegex(out, r'<div class="part changed"><span class="mark changed">Changed</span>\x01DIAGRAM0\x01</div>')
+
+    def test_text_after_a_fence(self):
+        old = "```sql\nselect 1\n```\n\nText after it.\n"
+        self.assertEqual(self.marked(old, old.replace("after", "below"))[1], 1)
+
+    def test_a_loose_item_and_a_quote(self):
+        out, count = self.marked("- one thing here\n\n  more words here\n\n- two\n\n> a quote of note\n",
+                                 "- one thing there\n\n  more words here\n\n- two\n\n> a quote of worth\n")
+        self.assertEqual(count, 2)
+        self.assertIn('<li class="part changed"><span class="mark changed">Changed</span> <p>one thing', out)
+        self.assertIn('<blockquote class="part changed">', out)
+
+
 class Pages(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -298,7 +425,10 @@ class Pages(unittest.TestCase):
         site_for(docs)
         page = (docs / render.PAGE).read_text()
         self.assertIn('<body data-gate="requirements">', page)
-        self.assertEqual(page.count('<span class="vh">changes since approval</span>'), 1)
+        self.assertEqual(re.findall(r'<span class="count">(\d+)</span><span class="vh"> changes since approval</span>', page),
+                         ["3"])
+        self.assertIn('data-tab="requirements" data-changes="3" data-since="2026-08-14"', page)
+        self.assertIn('<li id="R4" class="part new">', page)
         since = re.search(r"<h2>Changes since approval</h2>.*?</section>", page, re.S).group(0)
         self.assertIn("Since APPROVED · 2026-08-14 · commit", since)
         self.assertRegex(since, r"\d{4}-\d\d-\d\d · Record the grace-period ruling \(Dana Reyes, 2026-08-20\) · "
@@ -330,6 +460,66 @@ class Pages(unittest.TestCase):
         self.assertIn(f"Since APPROVED · {date} 16:40 · commit", since)
         self.assertIn("Reword R2", since)
         self.assertNotIn("Reword R1", since)
+
+    def approved(self):
+        docs = self.copy("rendering-design-docs")
+        sh(self.tmp, "git", "init", "-q")
+        sh(self.tmp, "git", "add", "-A")
+        sh(self.tmp, "git", "commit", "-qm", "Approved")
+        return docs
+
+    def test_an_edit_undone_leaves_nothing_to_review(self):
+        docs = self.approved()
+        req = docs / "requirements.md"
+        text = req.read_text()
+        req.write_text(text.replace("One active rental", "Two active rentals"))
+        sh(self.tmp, "git", "commit", "-qam", "Try two")
+        req.write_text(text)
+        sh(self.tmp, "git", "commit", "-qam", "Back to one")
+        site_for(docs)
+        page = (docs / render.PAGE).read_text()
+        self.assertNotIn("data-changes", page)
+        self.assertNotIn('class="count"', page)
+        self.assertIn('<body data-gate="stack">', page)
+
+    def test_data_files_changed_since_the_approval(self):
+        docs = self.copy("rendering-design-docs")
+        (docs / "ddl").mkdir(exist_ok=True)
+        (docs / "ddl" / "001.sql").write_text("create table a (id int);\n")
+        (docs / "ddl" / "002.sql").write_text("create table gone (id int);\n")
+        (docs / "ddl" / "old.bin").write_bytes(b"\xff\xfe\x00")
+        sh(self.tmp, "git", "init", "-q")
+        sh(self.tmp, "git", "add", "-A")
+        sh(self.tmp, "git", "commit", "-qm", "Approved")
+        (docs / "ddl" / "001.sql").write_text("create table a (id bigint);\n")
+        (docs / "ddl" / "002.sql").unlink()
+        (docs / "ddl" / "old.bin").unlink()
+        (docs / "ddl" / "003.sql").write_text("create table b (id int);\n")
+        site_for(docs)
+        page = (docs / render.PAGE).read_text()
+        self.assertIn('data-tab="data" data-changes="3"', page)
+        self.assertIn('<ins class="add">create table a (id bigint);</ins>', page)
+        self.assertRegex(page, r'<h2>ddl/003.sql</h2><div class="code-diff"><div class="part new hunk">')
+        self.assertRegex(page, r'<h2>ddl/002.sql</h2><div class="code-diff"><div class="part removed hunk">')
+        self.assertIn('<body data-gate="data">', page)
+
+    def test_without_git_the_page_has_no_marks(self):
+        docs = self.copy("rendering-design-docs")
+        site_for(docs)
+        page = (docs / render.PAGE).read_text()
+        self.assertNotIn("data-changes", page)
+        self.assertNotIn('class="part', page)
+
+    def test_change_files_newest_first_only_the_newest_open(self):
+        docs = self.copy("rendering-design-docs-change")
+        (docs / "changes" / "2020-01-01-old.md").write_text("# Change: an old one\n\nWords.\n")
+        site_for(docs)
+        page = (docs / render.PAGE).read_text()
+        panel = page[page.index('<section class="panel" data-tab="change">'):page.index('data-tab="requirements">\n<div')]
+        files = re.findall(r'<details class="doc change-file"( open)?><summary>([^<]+)</summary>', panel)
+        self.assertEqual(len(files), 2)
+        self.assertEqual(files[0][0], " open")
+        self.assertEqual(files[1], ("", "2020-01-01-old.md"))
 
     def test_touched_ids(self):
         old = "- **R1** — a\n  - AC: x\n- **R2** — b\n| W1 | w |\n"
