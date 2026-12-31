@@ -459,9 +459,11 @@ class Doc:
 
     def code(self, info, body):
         if info.lower() == "mermaid":
-            status, _ = self.part("diagram", body)
+            status, old = self.part("diagram", body)
             figure = self.page.diagram(body, self.name)
-            return figure if status == "same" else f"<div{marks(status)}>{label(status)}{figure}</div>"
+            source = ('<details class="mark source"><summary>Changed lines of its source</summary>'
+                      f"{code_diff(old.raw, body, '', parts=False)[0]}</details>") if old else ""
+            return figure if status == "same" else f"<div{marks(status)}>{label(status)}{source}{figure}</div>"
         status, old = self.part("code", f"{info}\n{body}", html=esc(body))
         cls = f' class="language-{attr(info)}"' if info else ""
         block = f"<pre><code{cls}>{esc(body)}</code></pre>"

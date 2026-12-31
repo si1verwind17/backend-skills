@@ -343,7 +343,9 @@ class Marks(unittest.TestCase):
                                  "```sql\nselect 2\n```\n\n```mermaid\nflowchart LR\n A-->C\n```\n")
         self.assertEqual(count, 2)
         self.assertIn('<del class="cut">select 1</del>\n<ins class="add">select 2</ins>', out)
-        self.assertRegex(out, r'<div class="part changed"><span class="mark changed">Changed</span>\x01DIAGRAM0\x01</div>')
+        self.assertRegex(out, r'<div class="part changed"><span class="mark changed">Changed</span>'
+                              r'<details class="mark source"><summary>Changed lines of its source</summary>.*'
+                              r'<del class="cut"> A--&gt;B</del>\n<ins class="add"> A--&gt;C</ins>.*</details>\x01DIAGRAM0\x01</div>')
 
     def test_text_after_a_fence(self):
         old = "```sql\nselect 1\n```\n\nText after it.\n"
@@ -355,6 +357,11 @@ class Marks(unittest.TestCase):
         self.assertEqual(count, 2)
         self.assertIn('<li class="part changed"><span class="mark changed">Changed</span> <p>one thing', out)
         self.assertIn('<blockquote class="part changed">', out)
+
+
+def markup(page):
+    """The page without its inlined style and script."""
+    return re.sub(r"<(style|script)\b.*?</\1>", "", page, flags=re.S)
 
 
 class Pages(unittest.TestCase):
@@ -477,7 +484,7 @@ class Pages(unittest.TestCase):
         req.write_text(text)
         sh(self.tmp, "git", "commit", "-qam", "Back to one")
         site_for(docs)
-        page = (docs / render.PAGE).read_text()
+        page = markup((docs / render.PAGE).read_text())
         self.assertNotIn("data-changes", page)
         self.assertNotIn('class="count"', page)
         self.assertIn('<body data-gate="stack">', page)
@@ -506,7 +513,7 @@ class Pages(unittest.TestCase):
     def test_without_git_the_page_has_no_marks(self):
         docs = self.copy("rendering-design-docs")
         site_for(docs)
-        page = (docs / render.PAGE).read_text()
+        page = markup((docs / render.PAGE).read_text())
         self.assertNotIn("data-changes", page)
         self.assertNotIn('class="part', page)
 

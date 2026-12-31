@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 ALIKE = 0.5        # two parts with no id in common are one part reworded from this similarity on
 REWRITTEN = 0.3    # below it, a text is shown as all removed, then all added
 FOLD_WORDS = 60    # a changed text longer than this folds its unchanged sentences
+OPENING = 20       # but not its first one, up to this many words: it says what the text is about
 CONTEXT = 3        # unchanged lines shown around a changed stretch of code
 
 
@@ -219,14 +220,17 @@ VOID = re.compile(r"<(?:br|img)\b")
 
 def fold(pieces):
     """The marked text, each stretch of sentences with no change in <span class="rest">."""
-    sentences, cur, depth = [], [], 0
+    sentences, cur, depth, last = [], [], 0, ""
     for k, p in enumerate(pieces):
         cur.append(p)
         if p[3] and not VOID.match(p[3]):
             depth += -1 if p[3].startswith("</") else 1
-        ends = p[0][-1:] in ".;!?" or p[0].startswith("<br")
+        elif not p[3] and p[0].strip():
+            last = p[0][-1]
         follows = pieces[k + 1][0] if k + 1 < len(pieces) else " "
-        if depth == 0 and ends and (follows[:1].isspace() or p[0].startswith("<br")):
+        ends = last in ".;!?" and follows[:1].isspace() or p[0].startswith("<br")
+        name = not sentences and p[0] == "</strong>" and cur[0][0] == "<strong>"  # the bold name a text opens with
+        if depth == 0 and (ends or name) and not p[0].isspace():
             sentences.append(cur)
             cur = []
     if cur:
@@ -242,8 +246,8 @@ def fold(pieces):
             out.append(text)
         rest.clear()
 
-    for s in sentences:
-        if any(x[2] for x in s):
+    for k, s in enumerate(sentences):
+        if any(x[2] for x in s) or (k == 0 and sum(x[1] for x in s) <= OPENING):
             close()
             out.append("".join(x[0] for x in s))
         else:

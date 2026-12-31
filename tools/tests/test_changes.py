@@ -109,6 +109,15 @@ class MarkWords(unittest.TestCase):
         self.assertNotIn("rest", self.check("The fee is 5. It is due.", "The fee is 7. It is due."))
 
 
+    def test_a_folded_text_keeps_its_opening(self):
+        same = " ".join(f"Sentence number {n} says the usual thing about lockers." for n in range(12))
+        for opening, kept in (("<strong>UC5 Rent a locker.</strong>", "UC5 Rent a locker."),
+                              ("<strong>App API</strong>: " + "many words " * 20 + "end.", "App API")):
+            out = self.check(f"{opening} {same} The fee is 5.", f"{opening} {same} The fee is 7.")
+            self.assertIn(kept, words(without(out, "span")))
+            self.assertLess(len(words(without(out, "span")).split()), 20)
+
+
 class Cells(unittest.TestCase):
     def test_cells_follow_their_column(self):
         self.assertEqual(old_cells(["1", "2"], ["A", "B"], ["A", "New", "B"]), ["1", "", "2"])

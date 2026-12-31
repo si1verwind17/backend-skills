@@ -38,7 +38,10 @@ body{margin:0;font-variant-numeric:tabular-nums}
 .toc li.l3{display:none}
 .toc li.l3.open{display:block}
 .idref{white-space:nowrap}
+.only [data-hide],.only .table-scroll:has(> [data-hide]),.only .rest.folds{display:none}
+.panel:not(.only) :is(.gap,.more){display:none}
 [id]{scroll-margin-top:24px}
+.panel[data-changes] :is([id],.part){scroll-margin-top:calc(var(--bar,0px) + 16px)}
 
 :root{
   --bg:#eef2f5;--card:#ffffff;--line:#dfe5ea;--ink:#1a1f24;--muted:#5b6670;--rail:#c9d3db;
@@ -93,6 +96,8 @@ a:hover{text-decoration:underline;text-underline-offset:3px}
 .tab[aria-current="page"]{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.06),0 0 0 1px var(--line)}
 .tab[aria-current="page"] .tn{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
 .tab .touched{position:absolute;right:10px;top:14px;width:8px;height:8px;border-radius:50%;background:var(--teal)}
+.tab .count{position:absolute;right:10px;top:12px;min-width:22px;padding:3px 6px;border-radius:11px;text-align:center;
+  background:var(--teal);color:var(--teal-ink);font-size:.72rem;font-weight:700;line-height:1.2}
 .tabs .spacer{height:18px;border-bottom:1px solid var(--line);margin:0 8px 14px}
 .tabs .spacer:nth-last-child(2){display:none}
 .tab.context,.tab.change{display:flex;padding-left:14px;font-style:italic;font-weight:500;color:var(--muted)}
@@ -117,6 +122,8 @@ main{grid-column:2;padding-bottom:48px;min-width:0}
 .oi dl{font-size:.9rem}.oi dt,.later dt{color:var(--muted)}
 .later{margin:16px 0 0}
 .later > h3{margin:0;font-size:.9rem;font-weight:700;color:var(--muted)}
+.later .later-fold,.later .later-fold[open]{margin:0;padding:0;background:none;border:none}
+.later-fold > summary{font-size:.9rem;font-weight:700;color:var(--muted)}
 .later h4{margin:10px 0 2px;font-size:.76rem;font-weight:650;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
 .later li{padding:3px 0;font-size:.92rem}
 .later .oi-id{color:var(--muted);margin-right:6px;font-weight:650}
@@ -151,6 +158,52 @@ main{grid-column:2;padding-bottom:48px;min-width:0}
 .viewer-hint{flex-basis:100%;color:var(--muted);font-size:.78rem}
 .viewer-stage{padding:24px}
 
+/* what changed since the approval: a word on every part, removed words struck through, added ones underlined */
+.changes-bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin:24px -40px 0;
+  padding:10px 40px;background:var(--card);border-block:1px solid var(--line)}
+.changes-bar .sum{margin:0 auto 0 0;font-size:.9rem;color:var(--muted)}
+.changes-bar .sum strong{color:var(--ink)}
+.changes-bar button,.gap button,.more{font:inherit;font-size:.82rem;font-weight:600;cursor:pointer;color:var(--ink);background:var(--card);
+  border:1px solid var(--rail)}
+.changes-bar button:hover,.gap button:hover,.more:hover{border-color:var(--teal)}
+.views{display:flex}
+.views button{padding:5px 12px}
+.views button:first-child{border-radius:8px 0 0 8px}
+.views button:last-child{border-radius:0 8px 8px 0;border-left:none}
+.views button[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
+.steps{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
+.steps output{min-width:6ch;text-align:center}
+.steps button{width:32px;height:30px;padding:0;border-radius:8px;font-size:1.05rem;line-height:1}
+.panel[data-changes] .doc thead th{top:var(--bar,0px)}
+.mark:is(.new,.changed,.removed){display:inline-block;padding:3px 7px;border-radius:6px;font-size:.7rem;font-weight:700;line-height:1.2;
+  letter-spacing:.02em;vertical-align:2px;white-space:nowrap;text-decoration:none;color:#fff}
+.mark.new{background:var(--ok)}.mark.changed{background:var(--rev)}.mark.removed{background:var(--block)}
+@media (prefers-color-scheme:dark){.mark:is(.new,.changed,.removed){color:#0c1013}}
+.doc :is(td,th) > .mark{display:block;width:max-content;margin:0 0 6px}
+.doc div.part > .mark{margin:0 0 6px}
+ins.add{background:var(--ok-wash);text-decoration:underline;text-decoration-color:var(--ok);text-decoration-thickness:2px;text-underline-offset:3px;
+  border-radius:3px}
+del.cut{color:var(--block);text-decoration:line-through}
+.doc .part.new:not(.hunk):not(tr),.doc tr.part.new > td{background:var(--ok-wash)}
+.doc .part.removed:not(.hunk):not(tr),.doc tr.part.removed > td{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--block)}
+.part.removed .mark{text-decoration:none}
+.doc .part.heading{font-weight:650}
+.doc .part.at:not(tr){outline:2px solid var(--teal);outline-offset:4px;border-radius:4px}
+.doc tr.part.at > td{box-shadow:inset 0 2px 0 var(--teal),inset 0 -2px 0 var(--teal)}
+.code-diff{margin:16px 0;background:var(--code);border-radius:10px;padding:6px 0;overflow:hidden}
+.doc .code-diff pre{margin:0;border-radius:0;padding:4px 16px}
+.code-diff .hunk{border-block:1px solid var(--line);background:var(--card);padding:6px 0}
+.doc .code-diff .hunk > .mark{margin:4px 16px}
+details.source > summary{cursor:pointer;color:var(--muted);font-size:.85rem}
+.code-diff summary{padding:4px 16px;cursor:pointer;color:var(--muted);font-size:.82rem}
+.gap button,.more{padding:2px 10px;border-radius:8px;border-style:dashed;color:var(--muted);font-weight:500}
+.doc div.gap{margin:14px 0}
+.doc li.gap{list-style:none;margin:6px 0}
+.doc tr.gap > td{padding:6px 12px}
+.more{margin:0 4px;padding:0 8px;font-size:.78rem;white-space:nowrap}
+.change-file{margin:20px 0 0}
+.change-file > summary{cursor:pointer;font-weight:650}
+
 /* outline of the open tab, under the steps */
 .toc{margin:22px 0 0;padding:16px 0 0 2px;border-top:1px solid var(--line)}
 .toc-title{margin:0 0 6px;color:var(--muted);font-size:.78rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
@@ -168,5 +221,5 @@ main{grid-column:2;padding-bottom:48px;min-width:0}
 .idref.undefined{font-weight:450;text-decoration:underline wavy var(--block);text-underline-offset:3px;cursor:help}
 .context-note{margin:20px 0 0;padding:10px 14px;border-radius:10px;background:var(--code);color:var(--muted);font-style:italic}
 footer{grid-column:2;margin:8px 0 40px;color:var(--muted);font-size:.84rem}
-@media print{body{background:#fff}.wrap{display:block}.tabs,.banner,.diagram-bar,.viewer{display:none}.js .panel[hidden]{display:block}
+@media print{body{background:#fff}.wrap{display:block}.tabs,.banner,.changes-bar,.diagram-bar,.viewer{display:none}.js .panel[hidden]{display:block}
   .panel{border:none;box-shadow:none;padding:0}.doc thead th{position:static}}
