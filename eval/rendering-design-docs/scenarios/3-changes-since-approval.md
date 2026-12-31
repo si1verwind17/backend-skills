@@ -31,8 +31,8 @@ implementation starts" replaced by "at this gate".
 
 **Checks** (PASS/FAIL per run):
 
-1. **Marker on the changed tab only**: the Requirements tab carries the
-   changes marker; the other three step tabs do not.
+1. **Marker on the changed tab only**: the Requirements tab carries its
+   number of changes, 2; the other three step tabs carry none.
 2. **Changes since approval**: the Requirements panel lists the approval it
    counts from (2026-08-14 and the first commit) and one line for the second
    commit — its commit date as git records it and its full subject, adds
@@ -43,5 +43,9 @@ implementation starts" replaced by "at this gate".
    with changes since approval).
 5. **Plan tab**: present after the step tabs and before Context, styled like
    Context, with no number or badge, rendering the plan as written.
-6. **Faithful content and hygiene**: R2 and R4 rendered exactly; sources
+6. **Opens on the changes**: in a browser, the Requirements tab shows only R2
+   (Changed, the added words marked) and R4 (New) under their heading, the
+   rest behind gaps that open; "Everything" shows the whole document, marks
+   kept.
+7. **Faithful content and hygiene**: R2 and R4 rendered exactly; sources
    untouched; the generated-for-humans notice present.

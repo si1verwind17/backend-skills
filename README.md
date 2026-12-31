@@ -66,7 +66,8 @@ Mermaid CLI (`mmdc`) installed, the page's diagrams work offline, and without it
 - [`backend-code-conventions`](skills/backend-code-conventions/SKILL.md): language-neutral conventions for service
   code: layers, business versus technical logic, error handling, logging, naming, unit and integration tests.
 - [`rendering-design-docs`](skills/rendering-design-docs/SKILL.md): renders a design-document set into one HTML page
-  for a human review gate; agents keep reading the Markdown.
+  for a human review gate; a document changed since its approval opens on what changed, old wording beside new. Agents
+  keep reading the Markdown.
 
 ## Use
 

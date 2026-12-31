@@ -30,6 +30,11 @@ add it to `.git/info/exclude` the first time (see `documents.md` in the
   zoom controls, or wrappers around tables and diagrams — keep the
   document's headings as real `h2`–`h4` elements and each diagram as
   `<figure class="diagram">` with its `<svg>` as a direct child.
+- **The view of only the changes comes from the theme too**: in a panel you
+  give `data-changes` and whose changed parts carry the class `part`, it adds
+  the bar (Only changes / Everything, previous / next), hides what did not
+  change behind gaps, and folds the unchanged sentences you wrap in
+  `<span class="rest">`. Never write those controls yourself.
 - **Diagrams in the theme's colours**: render every Mermaid block with
   [`theme/mermaid.json`](theme/mermaid.json) as its config and a
   transparent background — pre-rendered to inline SVG when a renderer is
@@ -66,13 +71,13 @@ add it to `.git/info/exclude` the first time (see `documents.md` in the
   <a class="tab gate" data-tab="data" href="#data"><span class="tn">1</span><span class="tl">Data design</span> <span class="badge REVIEWED">REVIEWED</span> <span class="chip gate">Gate</span></a>
   <span class="tab no-tab"><span class="tn">4</span><span class="tl">Implementation</span> <span class="note">in the code · no tab</span></span>   <!-- only when an open item names phase 4; not a link -->
   <!-- a step tab the change touches adds, after its badge: <span class="touched"></span><span class="vh">touched by the change</span> -->
-  <!-- an APPROVED step tab with changes since its approval adds the same marker, with <span class="vh">changes since approval</span> -->
+  <!-- an APPROVED step tab with changes since its approval adds instead: <span class="count">3</span><span class="vh"> changes since approval</span> -->
   <span class="spacer"></span>
   <a class="tab context" data-tab="plan" href="#plan">Plan</a>                 <!-- only with plan.md -->
   <a class="tab context" data-tab="context" href="#context">Context</a>        <!-- only with context.md -->
 </nav>
 <main>
-  <section class="panel" data-tab="data">        <!-- no id: the tab key is not an element id -->
+  <section class="panel" data-tab="data">        <!-- no id: the tab key is not an element id; with changes since approval, add data-changes="3" data-since="2026-03-02" -->
     <div class="panel-head"><span>Phase 1</span><span class="pn">Data design</span><span class="badge REVIEWED">REVIEWED</span></div>
     <section class="owed"><h2>Decisions owed at this phase</h2>
       <div class="oi" id="OI-2"><p class="oi-title"><span class="chip blocking">Blocking</span><span class="oi-id">OI-2</span> <span class="oi-q">…question…</span></p>
@@ -93,6 +98,10 @@ add it to `.git/info/exclude` the first time (see `documents.md` in the
 Form: …
 Builds on: …</p>
       …the document, with <figure class="diagram"><svg>…</svg></figure> for each diagram…
+      <!-- in a panel with data-changes, each part that differs from the approved version: -->
+      <tr id="R5" class="part changed"><td><span class="mark changed">Changed</span>R5</td><td>Refund within <del class="cut">7</del> <ins class="add">14</ins> days</td></tr>
+      <tr id="R9" class="part new"><td><span class="mark new">New</span>R9</td><td>…</td></tr>
+      <tr class="part removed"><td><span class="mark removed">Removed</span>R7</td><td>…its old text, where it stood…</td></tr>
     </div>
   </section>
   …one panel per tab…
@@ -130,7 +139,10 @@ commit is the last commit that set its current `Status:` line
 it that touch the document (`git log <commit>..HEAD -- <document>`), and
 any uncommitted edits to it, are its changes since approval; a commit's ids
 are those whose lines its diff of the document (`git show <commit> --
-<document>`) adds, changes or removes. Outside a git
+<document>`) adds, changes or removes. The **marks** compare the document as
+it is with the approved one (`git show <approval commit>:<document>`), the net
+difference: an edit later undone has none. The data files a step shows are
+compared the same way, line by line. Outside a git
 repository, there are none to show. Phases map to tabs as phase 0 = Requirements,
 phase 1 = Data design, phase 2 = Architecture, phase 3 = Stack selection;
 phase 4 (implementation) has no tab — its items go to the gate tab's
@@ -145,8 +157,11 @@ phase 4 (implementation) has no tab — its items go to the gate tab's
 2. **Tabs**, in this order:
    - **Change** — first, only while a file under `changes/` exists: the
      change file rendered, with the ids it touches linked; the step tabs it
-     touches carry a marker. An APPROVED document with changes since its
-     approval carries the same marker on its tab.
+     touches carry a marker. Of several files, the newest comes first and
+     open, the others folded under their file names
+     (`<details class="doc change-file"><summary>…</summary>`). An APPROVED
+     document with changes since its approval carries their number on its tab
+     instead of the marker.
    - **One tab per step that has a document**, in chain order:
      Requirements, Data design, Architecture, Stack selection. A step with
      no document has no tab (rendered after phase 1: two tabs). Each tab
@@ -168,7 +183,7 @@ phase 4 (implementation) has no tab — its items go to the gate tab's
      the existing environment, constraints, conventions, warts. Not a
      design step and not approved here."*
 3. **Which tab opens.** The step at the gate: the earliest step tab whose
-   document is not APPROVED or has changes since approval, or the last step
+   document is not APPROVED or has a part changed since approval, or the last step
    tab when none is.
    Each tab has its own URL hash (`#requirements`, `#data`,
    `#architecture`, `#stack`, `#change`, `#plan`, `#context`); a link with a hash
@@ -193,6 +208,15 @@ phase 4 (implementation) has no tab — its items go to the gate tab's
      every Mermaid block as a diagram; SQL, schemas and code in
      syntax-styled code blocks; the data tab includes the dictionary and
      the DDL or schema files.
+   - **The marks**, in a document changed since its approval: every table
+     row, list item, paragraph, heading, code block and diagram that differs
+     from the approved version, with or without an id, is a `part` that opens
+     with its word — New, Changed or Removed. In a changed one, dropped words
+     stand in `<del class="cut">` and added ones in `<ins class="add">`; a
+     changed diagram is drawn as it is now, its changed source lines folded
+     under its word; a removed part shows its old text where it stood. The
+     header lines, a part that only moved and a re-wrapped paragraph are not
+     changes. `data-changes` and the tab's number count the parts.
 5. **Ids link everywhere.** Every stable id (`UC1`, `R3`, `E2`, `W1`, `AD4`,
    `EV2`, `SD1`, `OI-7`, …) is an anchor where it is defined — the anchor is
    the id exactly as written (`#OI-7`, `#R3`), so links stay stable across
@@ -234,10 +258,12 @@ phase 4 (implementation) has no tab — its items go to the gate tab's
       it, is a rail entry that is not a link); Change tab first only when a
       `changes/` file exists; Context tab last and visibly not a step.
 - [ ] The gate tab opens by default; each tab's hash opens it.
-- [ ] Every APPROVED document changed since its approval carries the tab
-      marker and the Changes since approval list, one line per commit since
-      that approval, each naming the ids it adds, changes or removes; an
-      unchanged document has neither. A Plan tab exactly
+- [ ] Every APPROVED document changed since its approval carries its number
+      of changes on the tab and the Changes since approval list, one line per
+      commit since that approval, each naming the ids it adds, changes or
+      removes; its tab opens on only the changes, and every line of
+      `git diff <approval commit> -- <document>` but the header's is in a
+      marked part. An unchanged document has none of these. A Plan tab exactly
       when `plan.md` exists.
 - [ ] Every open item appears on the tab of its `Blocks` / `Decide by`
       phase (blocking first) or in the gate tab's "later phases" list; the

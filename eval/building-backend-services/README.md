@@ -19,6 +19,8 @@ Orchestration: the per-phase cycle and its gates, the shared document format, op
 
 ## Pending validation
 
+- A further approval on the date already stamped adds its time to the `Status:` line, in every document it covers. No
+  scenario approves twice on one day yet; scenario 8 measures that a single approval's stamp keeps the date alone.
 - `980e0cb`: every presented gate and every stop renders the review page unasked and ends with its path; the render
   question remains only without Python 3. Measured on scenario 1 (below); scenarios 4 (check 5), 7 (check 7) and 9
   (check 7) measure their reworded check on their next run.

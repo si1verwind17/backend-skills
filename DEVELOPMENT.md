@@ -4,7 +4,7 @@
 
 | Path | What it is |
 |---|---|
-| `skills/<name>/` | The skills as installed: one `SKILL.md` each, and the scripts they run (`check_docs.py`, `render.py`) |
+| `skills/<name>/` | The skills as installed: one `SKILL.md` each, and the scripts they run (`check_docs.py`; `render.py` with `changes.py`, the comparison with the approved version) |
 | `demo/parking-reservation/` | One end-to-end run of the chain, committed verbatim: a showcase for people. Agents never read it |
 | `agents/` | Claude Code agents shipped with the plugin: `design-reviewer`, `code-reviewer` — thin wrappers; the review rules live in the skills |
 | `eval/` | Agent evaluations: the shared protocol, one folder per skill (latest results, one file per scenario), and the fixtures they copy |

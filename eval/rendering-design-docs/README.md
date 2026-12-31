@@ -1,6 +1,6 @@
 # Evaluations: rendering-design-docs
 
-The review page: one tab per step document, decisions owed per tab, the blocking banner, the Change, Plan and Context tabs, changes since approval, links between ids, faithful content.
+The review page: one tab per step document, decisions owed per tab, the blocking banner, the Change, Plan and Context tabs, changes since approval marked part by part, links between ids, faithful content.
 
 ## Scenarios
 
@@ -12,7 +12,9 @@ The review page: one tab per step document, decisions owed per tab, the blocking
 
 ## Pending validation
 
-None: `c6d2c93` validated on scenarios 1, 2 and 3 (below).
+- The page opens on what changed since the approval (marks, only-changes view, counts on the tabs): scenario 3, whose
+  check 1 is reworded and check 6 is new; scenarios 1 and 2 re-run for the pages without changes. `c6d2c93`, before it,
+  validated on all three (below).
 
 ## Latest results
 

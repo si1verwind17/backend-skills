@@ -1,6 +1,6 @@
 # Review page: open on what changed — design
 
-Status: awaiting the owner's approval, 2026-12-31. Size: a small change (the page generator and its theme, plus one
+Status: approved by the owner, 2026-12-31. Size: a small change (the page generator and its theme, plus one
 line of the approval stamp's format).
 
 ## Why
@@ -33,11 +33,13 @@ page which changes need approval.
 - **A long changed row** shows the sentences that changed; the unchanged rest folds, open on a click.
 - **Each tab shows its number of changes**, in place of today's dot. No number means nothing changed.
 - **Data files** (dictionary, DDL, OpenAPI) are marked by line, unchanged stretches folded.
-- **A changed diagram** is labelled `Changed` and drawn as it is now; the old one is not drawn.
+- **A changed diagram** is labelled `Changed` and drawn as it is now, its changed source lines folded under the label;
+  the old one is not drawn.
 - **A link to a hidden part** opens that part.
 - **A document never approved, or with no change since its approval**, opens in full, with no switch.
 - **The Change tab** lists the files newest first, only the newest open.
-- "Decisions owed" and the commit list stay as they are. Without scripting, and in print, everything shows, marked.
+- "Decisions owed" and the commit list stay as they are, but on a tab with changes the items due at later phases fold,
+  so that a long list does not push the changes off the first screen. Without scripting, and in print, everything shows, marked.
 
 ## How changes are found
 
