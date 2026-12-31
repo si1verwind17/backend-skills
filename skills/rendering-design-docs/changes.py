@@ -8,7 +8,7 @@ Standard library only.
 import difflib
 import html
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 ALIKE = 0.5        # two parts with no id in common are one part reworded from this similarity on
@@ -33,8 +33,9 @@ class Part:
 @dataclass
 class Comparison:
     new: list                # the new parts, as listed
-    status: list             # per new part: same, new or changed
+    status: list             # per new part: same, new, changed or moved (to another section, and not reworded)
     old: dict                # new part's index -> the old part a changed one was
+    origin: dict             # new part's index -> what a part that changed section was under, in words
     removed: dict            # new part's index (-1: before the first) -> the old parts removed after it
     count: int               # changes, as the page counts them
 
@@ -44,25 +45,37 @@ def likeness(a, b):
     return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 
-def keys(parts):
-    """What each part is matched on: its id, a repeat told apart by its number, or its text."""
-    seen, out = defaultdict(int), []
-    for p in parts:
-        key = (p.kind, "id", p.id) if p.id else (p.kind, "raw", p.raw)
-        out.append(key + (seen[key] if p.id else 0,))
-        seen[key] += 1
-    return out
+def keys(old, new):
+    """What the parts of each version are matched on: their id, or their text. An id defined more than once goes with
+    the same text first, the rest of its definitions in their order."""
+    repeated = {id_ for parts in (old, new) for id_, n in Counter(p.id for p in parts).items() if id_ and n > 1}
+    in_both = {(p.id, p.raw) for p in old} & {(p.id, p.raw) for p in new}
+
+    def of(parts):
+        seen = defaultdict(int)
+        for p in parts:
+            if not p.id:
+                yield p.kind, "text", p.raw
+            elif p.id not in repeated:
+                yield p.kind, "id", p.id
+            elif (p.id, p.raw) in in_both:
+                yield p.kind, "id", p.id, p.raw
+            else:
+                yield p.kind, "id", p.id, seen[p.id]
+                seen[p.id] += 1
+
+    return list(of(old)), list(of(new))
 
 
 def compare(old, new):
-    ka, kb = keys(old), keys(new)
+    ka, kb = keys(old, new)
     pair, gaps, moved = {}, [], set()    # pair: new index -> old index; moved: old indexes
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ka, kb, autojunk=False).get_opcodes():
         if tag == "equal":
             pair.update(zip(range(j1, j2), range(i1, i2)))
         else:
             gaps.append((range(i1, i2), range(j1, j2)))
-    # a part that only moved
+    # the same part, further up or down
     free = defaultdict(list)
     for olds, _ in gaps:
         for i in olds:
@@ -91,13 +104,14 @@ def compare(old, new):
                 pair[j] = i
                 used.add(i)
 
+    origin = origins(old, new, pair, moved)
     status, was = [], {}
     for j, p in enumerate(new):
         i = pair.get(j)
         if i is None:
             status.append("new")
         elif old[i].raw == p.raw:
-            status.append("same")
+            status.append("moved" if j in origin else "same")
         else:
             status.append("changed")
             was[j] = old[i]
@@ -106,9 +120,55 @@ def compare(old, new):
         if i not in place:
             removed[place_of_removed(i, len(old), place, moved)].append(p)
     # a new or a removed table is counted by its rows
-    count = sum(s == "changed" or (s == "new" and p.kind != "head") for s, p in zip(status, new))
+    count = sum(s in ("changed", "moved") or (s == "new" and p.kind != "head") for s, p in zip(status, new))
     count += sum(p.kind != "head" for ps in removed.values() for p in ps)
-    return Comparison(new, status, was, dict(removed), count)
+    return Comparison(new, status, was, origin, dict(removed), count)
+
+
+def containers(parts):
+    """The index of what each part stands directly under: a row its table's header, anything in a list its item, the
+    rest the heading above (for a heading, the one of a higher level); None at the top."""
+    out, headings, items, head = [], [], [], None      # headings: (level, index); items: the open item per depth
+    for k, p in enumerate(parts):
+        if p.kind == "h" and not p.depth:
+            level = int(p.raw.split(" ", 1)[0])
+            headings = [h for h in headings if h[0] < level]
+        items = items[:p.depth - 1 if p.kind == "item" else p.depth]
+        section = headings[-1][1] if headings else None
+        out.append(head if p.kind == "row" else next((i for i in reversed(items) if i is not None), section))
+        if p.kind == "h" and not p.depth:
+            headings.append((level, k))
+        elif p.kind == "item":
+            items += [None] * (p.depth - 1 - len(items)) + [k]
+        elif p.kind == "head":
+            head = k
+    return out
+
+
+def origins(old, new, pair, moved):
+    """What each part now under another section, item or table was under. Only the top of what moved is named: the
+    parts below it are still under it. A heading put in, taken out or retitled moves nothing."""
+    under_old, under_new, out = containers(old), containers(new), {}
+    kept = set(pair.values())
+    for j, i in pair.items():
+        a, b = under_old[i], under_new[j]
+        same = a is None and b is None if a is None or b is None else pair.get(b) == a
+        both_stay = (a is None or a in kept) and (b is None or b in pair)
+        if not same and (both_stay or i in moved):
+            out[j] = name_of(old, under_old, a)
+    return out
+
+
+def name_of(parts, under, k):
+    if k is None:
+        return "the title" if parts and parts[0].kind == "h" else "no heading"
+    p = parts[k]
+    if p.kind == "head":
+        return name_of(parts, under, under[k])
+    if p.id:
+        return p.id
+    words = re.sub(r"[*_`]", "", p.raw.split(" ", 1)[-1] if p.kind == "h" else p.raw).split()
+    return " ".join(words[:8]) + (" …" if len(words) > 8 else "")
 
 
 def place_of_removed(i, n, place, moved):
@@ -295,7 +355,7 @@ def fold(pieces):
 
 # -- code and data files, line by line --
 
-LABELS = {"new": "New", "changed": "Changed", "removed": "Removed"}
+LABELS = {"new": "New", "changed": "Changed", "moved": "Moved", "removed": "Removed"}
 
 
 def label(status):

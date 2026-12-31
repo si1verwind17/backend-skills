@@ -175,10 +175,10 @@ main{grid-column:2;padding-bottom:48px;min-width:0}
 .steps output{min-width:6ch;text-align:center}
 .steps button{width:32px;height:30px;padding:0;border-radius:8px;font-size:1.05rem;line-height:1}
 .panel[data-changes] .doc thead th{top:var(--bar,0px)}
-.mark:is(.new,.changed,.removed){display:inline-block;padding:3px 7px;border-radius:6px;font-size:.7rem;font-weight:700;line-height:1.2;
+.mark:is(.new,.changed,.moved,.removed){display:inline-block;padding:3px 7px;border-radius:6px;font-size:.7rem;font-weight:700;line-height:1.2;
   letter-spacing:.02em;vertical-align:2px;white-space:nowrap;text-decoration:none;color:#fff}
-.mark.new{background:var(--ok)}.mark.changed{background:var(--rev)}.mark.removed{background:var(--block)}
-@media (prefers-color-scheme:dark){.mark:is(.new,.changed,.removed){color:#0c1013}}
+.mark.new{background:var(--ok)}.mark.changed{background:var(--rev)}.mark.moved{background:var(--link)}.mark.removed{background:var(--block)}
+@media (prefers-color-scheme:dark){.mark:is(.new,.changed,.moved,.removed){color:#0c1013}}
 .doc :is(td,th) > .mark{display:block;width:max-content;margin:0 0 6px}
 .doc div.part > .mark{margin:0 0 6px}
 ins.add{background:var(--ok-wash);text-decoration:underline;text-decoration-color:var(--ok);text-decoration-thickness:2px;text-underline-offset:3px;

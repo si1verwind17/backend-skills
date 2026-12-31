@@ -380,6 +380,51 @@ class Marks(unittest.TestCase):
                              "| Id | Rule |\n|---|---|\n| R1 | open |\n")
         self.assertIn("closed or lost</del>", out)
 
+    IN_OUT = "## In scope\n\n- Bookings\n- Refunds\n- Lockers\n\n## Out of scope\n\n- Parking\n- Tolls\n"
+
+    def test_a_part_moved_to_another_section(self):
+        out, count = self.marked(self.IN_OUT, self.IN_OUT.replace("- Refunds\n", "").replace("- Tolls", "- Refunds\n- Tolls"))
+        self.assertEqual(count, 1)
+        self.assertIn('<li class="part moved"><span class="mark moved">Moved</span> Refunds'
+                      ' <span class="mark note">was under In scope</span></li>', out)
+
+    def test_a_part_moved_to_a_new_section(self):
+        out, count = self.marked(self.IN_OUT, self.IN_OUT.replace("- Refunds\n", "") + "\n## Later\n\n- Refunds\n")
+        self.assertEqual((count, out.count("was under In scope")), (2, 1))
+
+    def test_a_row_moved_and_reworded(self):
+        old = "## Now\n\n| Id | Rule |\n|---|---|\n| R1 | a rule |\n| R2 | another rule |\n\n## Later\n\n| Id | Rule |\n|---|---|\n| R3 | third |\n"
+        new = old.replace("| R2 | another rule |\n", "") + "| R2 | another good rule |\n"
+        out, count = self.marked(old, new)
+        self.assertEqual(count, 1)
+        self.assertRegex(out, r'<tr id="R2" class="part changed"><td><span class="mark changed">Changed</span>R2 '
+                              r'<span class="mark note">was under Now</span></td><td>another <ins')
+
+    def test_an_item_moved_to_another_parent(self):
+        old = "- **R1** — one\n  - AC: at nine\n  - AC: at ten\n- **R2** — two\n  - AC: at five\n"
+        new = "- **R1** — one\n  - AC: at nine\n- **R2** — two\n  - AC: at five\n  - AC: at ten\n"
+        out, count = self.marked(old, new)
+        self.assertEqual(count, 1)
+        self.assertIn("AC: at ten <span class=\"mark note\">was under R1</span>", out)
+
+    def test_only_the_top_of_a_moved_section_is_marked(self):
+        a, b, c = "# T\n\n## A\n\none\n\ntwo\n\n", "### S\n\n| X |\n|---|\n| 1 |\n\nsub text\n\n", "## B\n\nthree\n\nfour\n\nfive\n\nsix\n\n"
+        out, count = self.marked(a + b + c, a + c + b)
+        self.assertEqual(count, 1)
+        self.assertIn('<h3 class="part moved"><span class="mark moved">Moved</span> S '
+                      '<span class="mark note">was under A</span></h3>', out)
+
+    def test_what_is_no_move(self):
+        reordered = self.IN_OUT.replace("- Bookings\n- Refunds", "- Refunds\n- Bookings")
+        swapped = "## Out of scope\n\n- Parking\n- Tolls\n\n## In scope\n\n- Bookings\n- Refunds\n- Lockers\n"
+        for new in (reordered, swapped):
+            self.assertEqual(self.marked(self.IN_OUT, new)[1], 0, new)
+        # a heading put in, taken out or retitled is the change; the text under it stayed
+        put_in = self.IN_OUT.replace("- Lockers\n", "\n## Hardware\n\n- Lockers\n")
+        self.assertEqual(self.marked(self.IN_OUT, put_in)[1], 1)
+        self.assertEqual(self.marked(put_in, self.IN_OUT)[1], 1)
+        self.assertEqual(self.marked(self.IN_OUT, self.IN_OUT.replace("## In scope", "## What we build first"))[1], 2)
+
     def test_text_after_a_fence(self):
         old = "```sql\nselect 1\n```\n\nText after it.\n"
         self.assertEqual(self.marked(old, old.replace("after", "below"))[1], 1)

@@ -75,6 +75,12 @@ class Compare(unittest.TestCase):
         self.assertEqual(sorted(status), ["changed", "new", "same", "same", "same"])
         self.assertEqual((list(was.values()), removed, count), (["second"], {}, 2))
 
+    def test_a_repeated_id_pairs_with_its_own_text_first(self):
+        old = parts("A1: the query", "A2: other", "A1: the index")
+        self.assertEqual(summary(old, parts("A2: other", "A1: the index", "A1: the query"))[3], 0)
+        self.assertEqual(summary(old, parts("A1: the index", "A2: other", "A1: the query edited"))[:2],
+                         (["same", "same", "changed"], {2: "the query"}))
+
     def test_a_table_head_is_no_change_of_its_own_when_its_table_is_new(self):
         new = [Part("head", "| A | B |", None), Part("row", "| 1 | 2 |", None)]
         self.assertEqual(compare([], new).count, 1)

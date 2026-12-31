@@ -211,12 +211,16 @@ phase 4 (implementation) has no tab — its items go to the gate tab's
    - **The marks**, in a document changed since its approval: every table
      row, list item, paragraph, heading, code block and diagram that differs
      from the approved version, with or without an id, is a `part` that opens
-     with its word — New, Changed or Removed. In a changed one, dropped words
+     with its word — New, Changed, Moved or Removed. In a changed one, dropped words
      stand in `<del class="cut">` and added ones in `<ins class="add">`; a
      changed diagram is drawn as it is now, its changed source lines folded
      under its word; a removed part shows its old text where it stood. The
-     header lines, a part that only moved and a re-wrapped paragraph are not
-     changes. A change no word shows is named after the text
+     header lines, a new order within a section and a re-wrapped paragraph
+     are not changes. A part that now stands under another heading, parent
+     item or table is Moved (Changed when also reworded), with
+     `<span class="mark note">was under In scope</span>` after its first
+     text; of a section or table that moved whole, only the heading or header
+     row is marked. A change no word shows is named after the text
      (`<span class="mark note">link was a.md</span>`, `formatting only`). A
      new item's own text stands in `<span class="own">`, since the items under
      it may be old, and an ordered list's items carry their number (`value`). `data-changes` and the tab's number count the parts.

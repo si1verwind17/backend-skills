@@ -35,9 +35,10 @@ change to the documents: a page older than its sources misleads the
 reviewer.
 
 **A document changed since its approval opens on only its changes**: each
-changed part is labelled New, Changed or Removed, with its old and new
-words, against the version its last approval covered; one click shows
-everything, and each tab carries its number of changes. The baseline is the
+changed part is labelled New, Changed, Moved (to another section) or
+Removed, with its old and new words, against the version its last approval
+covered; one click shows everything, and each tab carries its number of
+changes. The baseline is the
 commit that last changed the document's `Status:` line, so the marks are
 right only when every approval moved that line (`documents.md`, Changes
 since an approval). The page never says which changes need approval.

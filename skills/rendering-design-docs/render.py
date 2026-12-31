@@ -209,7 +209,12 @@ class Doc:
         status, old = self.part(kind, " ".join(raw.split()), id_, html=content)
         if status == "same":
             return "", content
-        return marks(status), f"{label(status)} {mark_words(old.html, content) if old else content}"
+        return marks(status), f"{label(status)} {mark_words(old.html, content) if old else content}{self.origin()}"
+
+    def origin(self):
+        """Where the part just recorded was, when it changed section."""
+        was = self.comparison and self.comparison.origin.get(len(self.parts) - 1)
+        return note(f"was under {esc(was)}") if was and not self.quoted else ""
 
     def removed_here(self):
         """The removed parts that stood right after the block just rendered."""
@@ -320,7 +325,7 @@ class Doc:
                 status, old = self.part("item", " ".join(text.split()), first.get("id"), html=self.inline(text))
                 first["status"] = status
                 shown = self.parts[-1].html if not self.quoted else self.inline(text)
-                shown = mark_words(old.html, shown) if old else shown
+                shown = (mark_words(old.html, shown) if old else shown) + self.origin()
                 if status == "new":  # the item is new, the items under it need not be
                     shown = f'<span class="own">{shown}</span>'
                 out.append(shown if tight else f"<p>{shown}</p>")
@@ -379,7 +384,7 @@ class Doc:
                 shown = [v if n == w else mark_words(w, v) for v, n, w in zip(shown, now, was)]
                 if now == was:
                     shown[0] += note("formatting only")
-            shown[0] = label(status) + shown[0]
+            shown[0] = label(status) + shown[0] + self.origin()
             return f"<tr{id_attr}{marks(status)}>{cells(shown, tag)}</tr>"
 
         def removed_rows():
@@ -470,7 +475,7 @@ class Doc:
             figure = self.page.diagram(body, self.name)
             source = ('<details class="mark source"><summary>Changed lines of its source</summary>'
                       f"{code_diff(old.raw, body, '', parts=False)[0]}</details>") if old else ""
-            return figure if status == "same" else f"<div{marks(status)}>{label(status)}{source}{figure}</div>"
+            return figure if status == "same" else f"<div{marks(status)}>{label(status)}{self.origin()}{source}{figure}</div>"
         status, old = self.part("code", f"{info}\n{body}", html=esc(body))
         cls = f' class="language-{attr(info)}"' if info else ""
         block = f"<pre><code{cls}>{esc(body)}</code></pre>"
@@ -481,7 +486,7 @@ class Doc:
             was, text = old.raw.split("\n", 1)
             block = code_diff(text, body, info, parts=False)[0]
             language = note(f"language was {esc(was) or 'not given'}") if was != info else ""
-        return f"<div{marks(status)}>{label(status)}{language}{block}</div>"
+        return f"<div{marks(status)}>{label(status)}{language}{self.origin()}{block}</div>"
 
     # -- inline --
     def inline(self, text, ids=True):

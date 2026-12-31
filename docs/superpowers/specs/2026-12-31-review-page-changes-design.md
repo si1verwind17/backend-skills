@@ -28,7 +28,7 @@ page which changes need approval.
 - **A tab with changes opens on "Only changes"**: the changed parts, each under its own headings and, for a row, its
   table's header. Every gap says how many parts are hidden and opens on a click. **"Everything"** shows the full
   document, markers kept. Previous / next buttons walk the changes in both views.
-- **Each changed part carries a word, never colour alone**: `New`, `Changed` or `Removed`. In a changed part, removed
+- **Each changed part carries a word, never colour alone**: `New`, `Changed`, `Moved` or `Removed`. In a changed part, removed
   words are struck through and added words highlighted. A removed part shows its old text where it stood.
 - **A long changed row** shows the sentences that changed; the unchanged rest folds, open on a click.
 - **Each tab shows its number of changes**, in place of today's dot. No number means nothing changed.
@@ -46,7 +46,10 @@ page which changes need approval.
 - The document as it is now against the document at its last approval: the net difference, uncommitted edits included.
   An edit later undone shows nothing.
 - The unit is a table row, a list item, a paragraph, a heading, a code block or a diagram, **with or without an id**.
-  Parts with the same id are compared with each other; the rest by position. A part that only moved is not a change.
+  Parts with the same id are compared with each other; the rest by position.
+- **A part that moved to another section is `Moved`**, with what it was under (owner, 2026-12-31): under "Out of scope"
+  the same words mean something else. Another parent item or table counts too; of a section or table that moved whole,
+  only its heading or header row is marked. A new order within a section is not a change.
 - The header lines (`Status`, `Form`, `Builds on`) are not marked or counted.
 - The page's check against its source stays, run on the current text only, so struck-through words cannot hide a
   rendering fault.
