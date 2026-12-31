@@ -12,9 +12,7 @@ The review page: one tab per step document, decisions owed per tab, the blocking
 
 ## Pending validation
 
-- The page opens on what changed since the approval (marks, only-changes view, counts on the tabs): scenario 3, whose
-  check 1 is reworded and check 6 is new; scenarios 1 and 2 re-run for the pages without changes. `c6d2c93`, before it,
-  validated on all three (below).
+None: the page that opens on what changed since the approval is validated on scenarios 1, 2 and 3 at `eba89b2` (below).
 
 ## Latest results
 
@@ -23,9 +21,9 @@ was evaluated.
 
 | Scenario | Skill@ | Arm | Result | Notes |
 |---|---|---|---|---|
-| 1 | c6d2c93 | skill (plugin, Sonnet 5.5) | 27/27 (3 runs; 26/27 at 248f20f) | every run ran `render.py` (4 turns, 5–6 s, $0.12–0.17) and the three pages are byte-identical; diagrams from the CDN (no `mmdc` in the sandbox), checked in a browser; unscored: a range's middle id (R2 in R1–R3) is not linked |
-| 2 | c6d2c93 | skill (plugin, Sonnet 5.5) | 15/15 (3 runs; 15/15 at 248f20f) | `render.py` in every run (4–5 turns, 7–9 s), byte-identical pages; Change tab first, touched markers, links from the Change tab checked by clicking; unscored: every reply also noted R4 against §8 out of scope |
-| 3 | c6d2c93 | skill (plugin, Sonnet 5.5) | 18/18 (3 runs; 18/18 at 248f20f) | `render.py` in every run (5–9 turns, 12–19 s); one line per commit with its git date and full subject, adds R4, changes R2, both linked; the page added to `.git/info/exclude` |
+| 1 | eba89b2 | skill (plugin, Sonnet 5.5) | 27/27 (3 runs; 27/27 at c6d2c93) | `render.py` in every run (4 turns, 5–6 s, $0.14), byte-identical pages; diagrams from the CDN (no `mmdc` in the sandbox), checked in a browser |
+| 2 | eba89b2 | skill (plugin, Sonnet 5.5) | 15/15 (3 runs; 15/15 at c6d2c93) | `render.py` in every run (4–5 turns, 6 s), byte-identical pages; unscored: the "touched by the change" dot has no visible explanation, its words are for screen readers only |
+| 3 | eba89b2 | skill (plugin, Sonnet 5.5) | 21/21 (3 runs, 7 checks; 18/18 on the earlier 6 at c6d2c93) | `render.py` in every run (4 turns, 5–6 s), byte-identical pages; the only-changes view, every gap and "Everything" checked by clicking; unscored: a gap once opened stays open after switching back to "Only changes" |
 | 3 | — | control (Sonnet 5.5) | 0/30 (5 runs) | clean (no skill read); every run found the change since approval from git, but gave a verdict on it ("approval is stale", "do not approve as-is"), with no tabs, no per-commit list with commit date and links, paraphrased R2/R4, no generated-for-humans notice |
 | 3 | 509fbe0 | skill (plugin, five models) | Fable 5.2 18/18, Opus 5 18/18, Opus 4.8 16/18, Opus 4.6 16/18, Sonnet 4.6 15/18 | the misses copied the skill's example line, which held this scenario's data (shortened subject, ruling date for commit date); fixed in a7926d9 |
 | 3 | de54434 | skill (plugin, Sonnet 4.6) | 17/18 (3 runs) | one run listed each commit without the ids it touched; the runs shared `/tmp` and the second reused the first's generator, so the reps are not independent (headless runs now get a private `/tmp`) |

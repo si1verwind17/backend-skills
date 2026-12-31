@@ -20,7 +20,7 @@ Orchestration: the per-phase cycle and its gates, the shared document format, op
 ## Pending validation
 
 - A further approval on the date already stamped adds its time to the `Status:` line, in every document it covers. No
-  scenario approves twice on one day yet; scenario 8 measures that a single approval's stamp keeps the date alone.
+  scenario gives an approval twice on one day yet; `tools/tests/test_check_docs.py` covers the stamp's format only.
 - `980e0cb`: every presented gate and every stop renders the review page unasked and ends with its path; the render
   question remains only without Python 3. Measured on scenario 1 (below); scenarios 4 (check 5), 7 (check 7) and 9
   (check 7) measure their reworded check on their next run.
@@ -111,7 +111,7 @@ was evaluated.
 | 2 | 88f14b2 | skill (plugin, Sonnet 4.6) | 23/27 (3 runs) | one chunk and three modes 3/3; the stack constraint answered "none" (2/3); review findings queued in the gate instead of open items (2/3) |
 
 | 7 | 34a7495 | skill (plugin, Sonnet 5.5) | 21/21 (3 runs; 21/21 at d106e0c) | unscored: the consistency pass missed ownership and order gaps the reviewer then caught (3/3) |
-| 8 | 34a7495 | skill (plugin, Sonnet 5.5) | 21/21 (3 runs; 21/21 at a7926d9) | consequences raised 3/3; the mTLS-termination choice first drafted inside an open item (3/3; reviewers moved it in two) |
+| 8 | eba89b2 | skill (plugin, Sonnet 5.5) | 21/21 (3 runs; 21/21 at 34a7495) | every `Status:` line byte-identical, no time added to any; every mTLS consequence in open items, none filed as an `agent` row; unscored: one run made vendor support non-blocking where the other two block phase 4, and its next step left out OI-5 and OI-6 |
 | 9 | 34a7495 | skill (plugin, Sonnet 5.5) | 23/24 (3 runs; 23/24 at d106e0c) | R4 contested, fresh foreground reviewers, no timers 3/3; publishing events an `agent` row in two runs, tied to the paid-broker question in one; one run filed a minor finding as an open item |
 | 7 | — | control | 0/21 (3 runs) | a discovery note, no plan, no requirements document, no modes |
 | 8 | — | control | 5/21 (3 runs) | rulings left beside "RESOLVED" rows, citations kept, re-approval asked; check 6 passed by every control |
