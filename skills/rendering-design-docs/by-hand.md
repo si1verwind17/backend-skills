@@ -216,7 +216,10 @@ phase 4 (implementation) has no tab — its items go to the gate tab's
      changed diagram is drawn as it is now, its changed source lines folded
      under its word; a removed part shows its old text where it stood. The
      header lines, a part that only moved and a re-wrapped paragraph are not
-     changes. `data-changes` and the tab's number count the parts.
+     changes. A change no word shows is named after the text
+     (`<span class="mark note">link was a.md</span>`, `formatting only`). A
+     new item's own text stands in `<span class="own">`, since the items under
+     it may be old, and an ordered list's items carry their number (`value`). `data-changes` and the tab's number count the parts.
 5. **Ids link everywhere.** Every stable id (`UC1`, `R3`, `E2`, `W1`, `AD4`,
    `EV2`, `SD1`, `OI-7`, …) is an anchor where it is defined — the anchor is
    the id exactly as written (`#OI-7`, `#R3`), so links stay stable across

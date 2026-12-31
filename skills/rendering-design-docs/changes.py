@@ -32,6 +32,7 @@ class Part:
 
 @dataclass
 class Comparison:
+    new: list                # the new parts, as listed
     status: list             # per new part: same, new or changed
     old: dict                # new part's index -> the old part a changed one was
     removed: dict            # new part's index (-1: before the first) -> the old parts removed after it
@@ -39,11 +40,12 @@ class Comparison:
 
 
 def likeness(a, b):
-    return difflib.SequenceMatcher(None, a.raw.split(), b.raw.split(), autojunk=False).ratio()
+    a, b = (re.findall(r"\w+", p.raw) for p in (a, b))
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 
 def keys(parts):
-    """What each part is matched on: its id, or its text; a repeat of either is told apart by its number."""
+    """What each part is matched on: its id, a repeat told apart by its number, or its text."""
     seen, out = defaultdict(int), []
     for p in parts:
         key = (p.kind, "id", p.id) if p.id else (p.kind, "raw", p.raw)
@@ -54,7 +56,7 @@ def keys(parts):
 
 def compare(old, new):
     ka, kb = keys(old), keys(new)
-    pair, gaps = {}, []    # new index -> old index
+    pair, gaps, moved = {}, [], set()    # pair: new index -> old index; moved: old indexes
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ka, kb, autojunk=False).get_opcodes():
         if tag == "equal":
             pair.update(zip(range(j1, j2), range(i1, i2)))
@@ -69,6 +71,7 @@ def compare(old, new):
         for j in news:
             if free[kb[j]]:
                 pair[j] = free[kb[j]].pop(0)
+                moved.add(pair[j])
     # a part reworded where it stood
     used = set(pair.values())
     for olds, news in gaps:
@@ -80,7 +83,7 @@ def compare(old, new):
                 a, b = old[i], new[j]
                 if a.kind != b.kind or (a.id and b.id):
                     continue
-                score = 1 if a.kind in ("head", "diagram") else likeness(a, b)
+                score = 1 if a.kind == "diagram" else likeness(a, b)
                 if score >= ALIKE:
                     found.append((-score, abs((i - olds[0]) - (j - news[0])), i, j))
         for _, _, i, j in sorted(found):
@@ -98,22 +101,36 @@ def compare(old, new):
         else:
             status.append("changed")
             was[j] = old[i]
-    removed, after, place = defaultdict(list), -1, {i: j for j, i in pair.items()}
+    removed, place = defaultdict(list), {i: j for j, i in pair.items()}
     for i, p in enumerate(old):
-        if i in place:
-            after = place[i]
-        else:
-            removed[after].append(p)
+        if i not in place:
+            removed[place_of_removed(i, len(old), place, moved)].append(p)
     # a new or a removed table is counted by its rows
     count = sum(s == "changed" or (s == "new" and p.kind != "head") for s, p in zip(status, new))
     count += sum(p.kind != "head" for ps in removed.values() for p in ps)
-    return Comparison(status, was, dict(removed), count)
+    return Comparison(new, status, was, dict(removed), count)
+
+
+def place_of_removed(i, n, place, moved):
+    """The new index a removed old part is shown after: where the text around it is now, not where one neighbour
+    moved to on its own."""
+    before = next((k for k in range(i - 1, -1, -1) if k in place), None)
+    after = next((k for k in range(i + 1, n) if k in place), None)
+    if before is None:
+        return -1
+    if before not in moved or (after in moved and place[after] > place[before]):
+        return place[before]
+    if after is not None and after not in moved:
+        return place[after] - 1
+    return next((place[k] for k in range(before, -1, -1) if k in place and k not in moved), -1)
 
 
 def old_cells(cells, columns, new_columns):
-    """An old row's cells laid under the new columns; a dropped column's cell joins the one before it."""
+    """An old row's cells laid under the new columns; the cell of a dropped column, or past the last one, joins the
+    one before it."""
     if len(columns) == len(new_columns):
-        return list(cells)
+        last = len(columns) - 1
+        return list(cells[:last]) + [" | ".join(cells[last:])]
     out, at = [""] * len(new_columns), 0
     for k, cell in enumerate(cells):
         name = columns[k] if k < len(columns) else None
@@ -155,15 +172,35 @@ def word_ops(a, b):
     return out
 
 
+BREAK = re.compile(r"</?(?:br|p|li|ul|ol|t[rdh]|table|pre|div|blockquote)\b")
+
+
 def plain(tokens_, first, last):
     """The text from the first to the last word given, tags dropped."""
     n, out = -1, []
     for t in tokens_:
+        if BREAK.match(t):
+            t = " "
         if is_word(t):
             n += 1
         if first <= n < last and (is_word(t) or (t.isspace() and out)):
             out.append(t)
     return re.sub(r"\s+", " ", "".join(out)).strip()
+
+
+LINK = re.compile(r'<a href="([^"]*)"[^>]*>(.*?)</a>', re.S)
+
+
+def note(text):
+    return f' <span class="mark note">{text}</span>'
+
+
+def unseen(old, new, any_word):
+    """Names the changes no word shows: a link's target, or the formatting when nothing else changed."""
+    was = {text: href for href, text in LINK.findall(old)}
+    kept = {href for href, _ in LINK.findall(old)}
+    links = [was[text] for href, text in LINK.findall(new) if text in was and was[text] != href and href not in kept]
+    return "".join(note(f"link was {href}") for href in links) or ("" if any_word else note("formatting only"))
 
 
 def mark_words(old, new):
@@ -187,7 +224,7 @@ def mark_words(old, new):
     for cut in cuts.values():
         out += [(" ", 0, False, None), (f'<del class="cut">{cut}</del>', 0, True, None)]
     out = wrap_added(out)
-    return fold(out) if n > FOLD_WORDS else "".join(x[0] for x in out)
+    return (fold(out) if n > FOLD_WORDS else "".join(x[0] for x in out)) + unseen(old, new, bool(ops))
 
 
 def wrap_added(pieces):

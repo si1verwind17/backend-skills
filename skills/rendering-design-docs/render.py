@@ -31,7 +31,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed skill
-from changes import Part, code_diff, compare, label, mark_words, old_cells  # noqa: E402
+from changes import Part, code_diff, compare, label, mark_words, note, old_cells  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 THEME = HERE / "theme"
@@ -321,6 +321,8 @@ class Doc:
                 first["status"] = status
                 shown = self.parts[-1].html if not self.quoted else self.inline(text)
                 shown = mark_words(old.html, shown) if old else shown
+                if status == "new":  # the item is new, the items under it need not be
+                    shown = f'<span class="own">{shown}</span>'
                 out.append(shown if tight else f"<p>{shown}</p>")
             else:
                 id_attr = "" if tight else self.define(para[0])
@@ -373,7 +375,10 @@ class Doc:
             if old:
                 was = old_cells(old.cells, old.columns, head)
                 was += [""] * (len(shown) - len(was))
-                shown = [v if v == w else mark_words(w, v) for v, w in zip(shown, was)]
+                now = self.comparison.new[len(self.parts) - 1].cells  # rendered as `was` is, with no links on ids
+                shown = [v if n == w else mark_words(w, v) for v, n, w in zip(shown, now, was)]
+                if now == was:
+                    shown[0] += note("formatting only")
             shown[0] = label(status) + shown[0]
             return f"<tr{id_attr}{marks(status)}>{cells(shown, tag)}</tr>"
 
@@ -442,8 +447,10 @@ class Doc:
         start_attr = f' start="{start}"' if ordered and start != 1 else ""
         out = []
         self.depth += 1
-        for raw, body in items:
+        for k, (raw, body) in enumerate(items):
             id_attr, lead = self.define(raw), {"id": defined_id(raw, self.name)}
+            if ordered and self.comparison:  # its own number, whatever is hidden or struck through before it
+                id_attr += f' value="{start + k}"'
             content = self.blocks(body, tight=not loose, lead=lead)
             status = lead.get("status", "same")
             out.append(f"<li{id_attr}>{content}</li>" if status == "same" else
@@ -469,9 +476,12 @@ class Doc:
         block = f"<pre><code{cls}>{esc(body)}</code></pre>"
         if status == "same":
             return block
+        language = ""
         if old:
-            block = code_diff(old.raw.split("\n", 1)[1], body, info, parts=False)[0]
-        return f"<div{marks(status)}>{label(status)}{block}</div>"
+            was, text = old.raw.split("\n", 1)
+            block = code_diff(text, body, info, parts=False)[0]
+            language = note(f"language was {esc(was) or 'not given'}") if was != info else ""
+        return f"<div{marks(status)}>{label(status)}{language}{block}</div>"
 
     # -- inline --
     def inline(self, text, ids=True):
@@ -647,8 +657,6 @@ def compare_documents(old, new, name):
     return compare(*listed)
 
 
-# -- the text check --
-
 class TextOf(HTMLParser):
     VOID = {"br", "img", "hr", "input", "meta", "link", "col", "wbr"}
     NOT_SOURCE = {"cut", "mark", "removed"}  # what the marks add to the document's own text
@@ -787,10 +795,12 @@ def head_line(text, key):
 
 
 class Approval:
-    """The commit that last approved a document: the one that set its Status line."""
+    """The commit that last approved a document: the one that set its Status line. The document, and the data files
+    beside it, may have had another path then."""
 
-    def __init__(self, top, commit, date):
-        self.top, self.commit, self.date = top, commit, date
+    def __init__(self, top, commit, date, now, then):
+        self.top, self.commit, self.date, self.paths = top, commit, date, (now, then)
+        self.folders = tuple(p.rpartition("/")[0] for p in self.paths)
 
     @classmethod
     def of(cls, path):
@@ -799,34 +809,59 @@ class Approval:
             return None
         top = Path(top.strip())
         status = head_line(path.read_text(), "Status:")
-        commit = (git(top, "log", "-1", "--format=%h", "-S", status, "--", cls.rel(top, path)) or "").strip()
+        now = cls.rel(top, path)
+        found = (git(top, "-c", "core.quotepath=off", "log", "-1", "--follow", "--name-only", "--format=%h",
+                     "-S", status, "--", now) or "").split("\n")
         m = re.search(r"APPROVED\s*·\s*([^·]*[^·\s])", status)
-        return cls(top, commit, m.group(1) if m else "") if commit else None
+        return cls(top, found[0], m.group(1) if m else "", now, found[2]) if len(found) > 2 else None
+
+    @staticmethod
+    def uncommitted_here(path):
+        """Whether the repository has commits, but none holding a file at this path."""
+        at = Path(path.name)
+        return (git(path.parent, "rev-parse", "--verify", "HEAD") is not None
+                and git(path.parent, "cat-file", "-e", f"HEAD:./{at}") is None)
 
     @staticmethod
     def rel(top, path):
         return path.resolve().relative_to(top.resolve()).as_posix()
 
+    def then(self, path):
+        """The path a file had when approved, as git writes it."""
+        rel = self.rel(self.top, path)
+        if rel == self.paths[0]:
+            return self.paths[1]
+        now, was = self.folders
+        return f"{was}/{rel[len(now) + 1:]}".lstrip("/") if now != was and rel.startswith(f"{now}/") else rel
+
     def text(self, path):
         """The file as approved; None when it did not exist."""
-        return git(self.top, "show", f"{self.commit}:{self.rel(self.top, path)}")
+        return git(self.top, "show", f"{self.commit}:{self.then(path)}")
 
-    def files(self, folder):
-        names = git(self.top, "ls-tree", "-r", "-z", "--name-only", self.commit, "--", self.rel(self.top, folder) + "/")
-        return [self.top / n for n in (names or "").split("\0") if n]
+    def gone(self):
+        """The files beside the document when approved that no longer exist, as paths beside it today."""
+        now, was = self.folders
+        names = git(self.top, "ls-tree", "-r", "-z", "--name-only", self.commit, "--", was + "/" if was else ".")
+        beside = [(n, self.top / now / (n[len(was) + 1:] if was else n)) for n in (names or "").split("\0") if n]
+        return [path for n, path in beside if not path.exists() and not (self.top / n).exists()]
 
 
 def changes_since_approval(path, approval, data=()):
     """([(date, subject, ids)], uncommitted ids or None): the edits to a document and its data files."""
-    top, rel = approval.top, approval.rel(approval.top, path)
+    top, (rel, was) = approval.top, approval.paths
+    paths = [was] if was != rel else []
+    paths += [approval.then(p) for p in data if approval.then(p) != approval.rel(top, p)]
     data = [approval.rel(top, p) for p in data]
+
+    def at(commit):
+        return git(top, "show", f"{commit}:{rel}") or git(top, "show", f"{commit}:{was}") or ""
+
     entries = []
-    log = git(top, "log", "--format=%h%x09%ad%x09%s", "--date=short", f"{approval.commit}..HEAD", "--", rel, *data) or ""
+    log = git(top, "log", "--format=%h%x09%ad%x09%s", "--date=short", f"{approval.commit}..HEAD", "--", rel,
+              *data, *paths) or ""
     for line in log.splitlines():
         h, date, subject = line.split("\t", 2)
-        old = git(top, "show", f"{h}^:{rel}") or ""
-        new = git(top, "show", f"{h}:{rel}") or ""
-        entries.append((date, subject, touched_ids(old, new, path.name)))
+        entries.append((date, subject, touched_ids(at(f"{h}^"), at(h), path.name)))
     committed = git(top, "show", f"HEAD:{rel}")
     current = path.read_text()
     uncommitted = touched_ids(committed, current, path.name) if committed is not None and committed != current else None
@@ -1089,12 +1124,13 @@ class Page:
         approval = Approval.of(path) if step["status"] == "APPROVED" else None
         old = approval.text(path) if approval else None
         if old is None:
+            if step["status"] == "APPROVED" and Approval.uncommitted_here(path):
+                self.site.find(path, "APPROVED, but not committed at this path: its changes since the approval are not shown")
             approval = None
         else:
             comparison = compare_documents(old, path.read_text(), path.name)
             text = old + path.read_text()
-            data = data + [p for p in approval.files(self.folder)
-                           if not p.exists() and self.is_data(p) and self.home_of(p, {step["key"]: text})
+            data = data + [p for p in approval.gone() if self.is_data(p) and self.home_of(p, {step["key"]: text})
                            and approval.text(p) is not None]
             commits = changes_since_approval(path, approval, data)
         shown = [self.data_html(p, approval) for p in sorted(data)]

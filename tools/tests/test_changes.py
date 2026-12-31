@@ -49,6 +49,21 @@ class Compare(unittest.TestCase):
         self.assertEqual(summary(old, parts("R1: one", "R3: three")), (["same", "same"], {}, {0: ["two words here"]}, 1))
         self.assertEqual(summary(old, parts("R2: two words here", "R3: three"))[2], {-1: ["one"]})
 
+    def test_a_removed_part_stays_when_the_one_before_it_moved_away(self):
+        old = parts(": pay", "R1: by card", "R2: retry it", ": refund", "R5: in a week")
+        new = parts(": pay", "R9: by cash", ": refund", "R5: in a week", "R1: by card")
+        self.assertEqual(summary(old, new)[2], {1: ["retry it"]})
+
+    def test_a_removed_part_goes_with_the_section_that_moved(self):
+        old = parts(": a", "R1: one", "R2: two", "R3: three", ": b", "R4: four", "R5: five", "R6: six", "R7: seven")
+        new = parts(": b", "R4: four", "R5: five", "R6: six", "R7: seven", ": a", "R1: one", "R3: three")
+        self.assertEqual(summary(old, new)[2], {6: ["two"]})
+
+    def test_an_unrelated_table_is_not_the_old_one_reworded(self):
+        old = [Part("head", "Key | TTL | Why"), Part("row", "cart | 5m | fast")]
+        new = [Part("head", "Topic | Consumer"), Part("row", "orders | billing")]
+        self.assertEqual(compare(old, new).status, ["new", "new"])
+
     def test_a_new_id_is_never_the_old_one_reworded(self):
         status, _, removed, _ = summary(parts("R1: the same words"), parts("R2: the same words"))
         self.assertEqual((status, removed), (["new"], {-1: ["the same words"]}))
@@ -93,7 +108,7 @@ class MarkWords(unittest.TestCase):
         self.assertIn('href="#R1"', out)
 
     def test_a_link_added_around_the_same_word_is_no_change(self):
-        self.assertNotIn("<ins", self.check("see R1 now", 'see <a href="#R1">R1</a> now'))
+        self.assertNotIn("<ins", mark_words("see R1 now", 'see <a href="#R1">R1</a> now'))
 
     def test_a_rewritten_text_is_shown_whole(self):
         out = self.check("alpha beta gamma delta", "one two gamma three four five")
@@ -118,11 +133,25 @@ class MarkWords(unittest.TestCase):
             self.assertLess(len(words(without(out, "span")).split()), 20)
 
 
+    def test_a_line_break_keeps_removed_words_apart(self):
+        self.assertIn("first line second line", self.check("first line<br>second line<br>keep", "keep"))
+
+    def test_a_link_with_another_target_says_what_it_was(self):
+        out = mark_words('see <a href="a.md">the spec</a>', 'see <a href="b.md">the spec</a>')
+        self.assertIn('<span class="mark note">link was a.md</span>', out)
+
+    def test_a_change_of_formatting_alone_says_so(self):
+        self.assertIn('<span class="mark note">formatting only</span>', mark_words("a rule", "a <strong>rule</strong>"))
+
+
 class Cells(unittest.TestCase):
     def test_cells_follow_their_column(self):
         self.assertEqual(old_cells(["1", "2"], ["A", "B"], ["A", "New", "B"]), ["1", "", "2"])
         self.assertEqual(old_cells(["1", "2", "3"], ["A", "B", "C"], ["A", "C"]), ["1 2", "3"])
         self.assertEqual(old_cells(["1", "2"], ["A", "B"], ["A", "Renamed"]), ["1", "2"])
+
+    def test_cells_past_the_last_column_join_it(self):
+        self.assertEqual(old_cells(["1", "open", "lost"], ["A", "B"], ["A", "B"]), ["1", "open | lost"])
 
 
 class CodeDiff(unittest.TestCase):

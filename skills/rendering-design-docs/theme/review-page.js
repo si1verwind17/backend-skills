@@ -132,7 +132,7 @@
     if (!kept.size) return;
     hideIn(doc, slice(doc.children), kept);
     kept.forEach(function (e) {
-      if (e.closest(".code-diff, table.removed, .part.new, .part.removed")) return;
+      if (e.closest(".code-diff, table.removed, .part.removed")) return;
       if (e.tagName === "TBODY" || e.tagName === "UL" || e.tagName === "OL") hideIn(e, slice(e.children), kept);
       if (e.tagName !== "LI") return;
       // an item's own text stays; the blocks under it go when nothing in them changed

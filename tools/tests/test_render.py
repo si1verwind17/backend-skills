@@ -347,6 +347,39 @@ class Marks(unittest.TestCase):
                               r'<details class="mark source"><summary>Changed lines of its source</summary>.*'
                               r'<del class="cut"> A--&gt;B</del>\n<ins class="add"> A--&gt;C</ins>.*</details>\x01DIAGRAM0\x01</div>')
 
+    def test_numbered_items_keep_their_numbers(self):
+        out, _ = self.marked("1. a one\n2. b two\n3. c three\n4. d four\n", "1. a one\n2. c three\n3. d four more\n")
+        self.assertIn('<li value="1">a one</li><li class="part removed">', out)
+        self.assertIn('<li value="2">c three</li><li value="3" class="part changed">', out)
+
+    def test_a_new_parent_leaves_its_old_items_alone(self):
+        out, count = self.marked("- group alpha\n  - kid one stays\n", "- a wholly different parent line\n  - kid one stays\n")
+        self.assertEqual(count, 2)
+        self.assertIn('<li class="part new"><span class="mark new">New</span> '
+                      '<span class="own">a wholly different parent line</span>', out)
+        self.assertIn("<li>kid one stays</li>", out)
+
+    def test_a_change_no_word_shows_is_named(self):
+        for old, new, note in (("See [the spec](a.md).", "See [the spec](b.md).", "link was a.md"),
+                               ("| A |\n|---|\n| [x](a.md) |", "| A |\n|---|\n| [x](b.md) |", "link was a.md"),
+                               ("A rule. <!-- one -->", "A rule. <!-- two -->", "formatting only"),
+                               ("| R1 | R2 <!-- a --> |\n|---|---|\n| R3 | see R2 |", "| R1 | R2 |\n|---|---|\n| R3 | see R2 |",
+                                "formatting only"),
+                               ("## Scope", "### Scope", "formatting only"),
+                               ("```sql\nx\n```", "```json\nx\n```", "language was sql")):
+            out, count = self.marked(old + "\n", new + "\n")
+            self.assertEqual((count, re.findall(r'<span class="mark note">([^<]*)</span>', out)), (1, [note]), new)
+
+    def test_an_unchanged_cell_with_links_gets_no_note(self):
+        out, _ = self.marked("| R1 | see R2 | five |\n|---|---|---|\n| R1 | see R2 | five |\n",
+                             "| R1 | see R2 | five |\n|---|---|---|\n| R1 | see R2 | six |\n")
+        self.assertNotIn("mark note", out)
+
+    def test_a_cell_past_the_last_column_is_not_lost(self):
+        out, _ = self.marked("| Id | Rule |\n|---|---|\n| R1 | open | closed or lost |\n",
+                             "| Id | Rule |\n|---|---|\n| R1 | open |\n")
+        self.assertIn("closed or lost</del>", out)
+
     def test_text_after_a_fence(self):
         old = "```sql\nselect 1\n```\n\nText after it.\n"
         self.assertEqual(self.marked(old, old.replace("after", "below"))[1], 1)
@@ -509,6 +542,37 @@ class Pages(unittest.TestCase):
         self.assertRegex(page, r'<h2>ddl/003.sql</h2><div class="code-diff"><div class="part new hunk">')
         self.assertRegex(page, r'<h2>ddl/002.sql</h2><div class="code-diff"><div class="part removed hunk">')
         self.assertIn('<body data-gate="data">', page)
+
+    def test_a_document_moved_since_its_approval_keeps_its_baseline(self):
+        docs = self.copy("rendering-design-docs")
+        (docs / "ddl").mkdir()
+        (docs / "ddl" / "001.sql").write_text("create table a (id int);\n")
+        (docs / "ddl" / "002.sql").write_text("create table b (id int);\n")
+        sh(self.tmp, "git", "init", "-q")
+        sh(self.tmp, "git", "add", "-A")
+        sh(self.tmp, "git", "commit", "-qm", "Approved")
+        (self.tmp / "specs").mkdir()
+        sh(self.tmp, "git", "mv", "docs/backend-design", "specs/design")
+        docs = self.tmp / "specs" / "design"
+        req = docs / "requirements.md"
+        req.write_text(req.read_text().replace("One active rental per locker.", "Two active rentals per locker."))
+        (docs / "ddl" / "001.sql").write_text("create table a (id bigint);\n")
+        (docs / "ddl" / "002.sql").unlink()
+        sh(self.tmp, "git", "add", "-A")
+        sh(self.tmp, "git", "commit", "-qm", "Move and edit")
+        site = site_for(docs)
+        page = markup((docs / render.PAGE).read_text())
+        self.assertIn('data-tab="requirements" data-changes="1"', page)
+        self.assertIn('data-tab="data" data-changes="2"', page)
+        self.assertRegex(page, r'Move and edit · changes <a class="idref" href="#R1">R1</a>')
+        self.assertEqual(site.findings, [])
+
+    def test_an_approved_document_not_committed_where_it_is_says_so(self):
+        docs = self.approved()
+        (self.tmp / "elsewhere").mkdir()
+        docs.rename(self.tmp / "elsewhere" / "design")
+        site = site_for(self.tmp / "elsewhere" / "design")
+        self.assertTrue(any("requirements.md: APPROVED, but not committed at this path" in f for f in site.findings))
 
     def test_without_git_the_page_has_no_marks(self):
         docs = self.copy("rendering-design-docs")

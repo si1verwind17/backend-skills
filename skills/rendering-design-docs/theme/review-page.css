@@ -184,9 +184,11 @@ main{grid-column:2;padding-bottom:48px;min-width:0}
 ins.add{background:var(--ok-wash);text-decoration:underline;text-decoration-color:var(--ok);text-decoration-thickness:2px;text-underline-offset:3px;
   border-radius:3px}
 del.cut{color:var(--block);text-decoration:line-through}
-.doc .part.new:not(.hunk):not(tr),.doc tr.part.new > td{background:var(--ok-wash)}
+.doc .part.new:not(.hunk):not(tr):not(li),.doc tr.part.new > td,.doc .own{background:var(--ok-wash)}
 .doc .part.removed:not(.hunk):not(tr),.doc tr.part.removed > td{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--block)}
 .part.removed .mark{text-decoration:none}
+.doc li.part.removed{list-style:none}
+.mark.note{margin-left:4px;color:var(--muted);font-size:.8rem;font-style:italic}
 .doc .part.heading{font-weight:650}
 .doc .part.at:not(tr){outline:2px solid var(--teal);outline-offset:4px;border-radius:4px}
 .doc tr.part.at > td{box-shadow:inset 0 2px 0 var(--teal),inset 0 -2px 0 var(--teal)}
