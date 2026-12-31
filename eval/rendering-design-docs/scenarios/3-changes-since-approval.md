@@ -46,6 +46,6 @@ implementation starts" replaced by "at this gate".
 6. **Opens on the changes**: in a browser, the Requirements tab shows only R2
    (Changed, the added words marked) and R4 (New) under their heading, the
    rest behind gaps that open; "Everything" shows the whole document, marks
-   kept.
+   kept, and going back to "Only changes" closes the gaps again.
 7. **Faithful content and hygiene**: R2 and R4 rendered exactly; sources
    untouched; the generated-for-humans notice present.

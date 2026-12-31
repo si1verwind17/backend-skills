@@ -119,7 +119,18 @@
   }
   function openGap(gap) {
     gap.reviewRun.forEach(function (e) { e.removeAttribute("data-hide"); });
-    gap.remove();
+    gap.setAttribute("data-hide", "");
+  }
+  // Everything opened by hand or by a link closes again.
+  function foldAgain(panel) {
+    slice(panel.querySelectorAll(".gap[data-hide]")).forEach(function (gap) {
+      gap.removeAttribute("data-hide");
+      gap.reviewRun.forEach(function (e) { e.setAttribute("data-hide", ""); });
+    });
+    slice(panel.querySelectorAll(".more[data-hide]")).forEach(function (more) {
+      more.removeAttribute("data-hide");
+      more.nextElementSibling.classList.add("folds");
+    });
   }
   function hideIn(holder, children, kept) {
     var run = [];
@@ -148,7 +159,7 @@
       var more = el("button", "more", "… " + n + " words …");
       more.type = "button";
       more.title = "Show the unchanged text";
-      more.addEventListener("click", function () { rest.classList.remove("folds"); more.remove(); });
+      more.addEventListener("click", function () { rest.classList.remove("folds"); more.setAttribute("data-hide", ""); });
       rest.classList.add("folds");
       rest.parentNode.insertBefore(more, rest);
     });
@@ -227,6 +238,7 @@
       return p.getBoundingClientRect().bottom > line;
     })[0];
     var before = anchor && anchor.getBoundingClientRect().top;
+    if (only) foldAgain(panel);
     setView(panel, only);
     relay();
     if (anchor && before < window.innerHeight) window.scrollBy(0, anchor.getBoundingClientRect().top - before);

@@ -484,7 +484,7 @@ class Pages(unittest.TestCase):
         page = (docs / render.PAGE).read_text()
         self.assertEqual(tabs(page), ["change", "requirements", "data"])
         self.assertIn('<body data-gate="requirements">', page)
-        self.assertEqual(page.count('<span class="vh">touched by the change</span>'), 2)
+        self.assertEqual(page.count('<span class="touched" title="Affected by the change on the Change tab">Affected</span>'), 2)
         change = re.search(r'<section class="panel" data-tab="change">.*?</section>', page, re.S).group(0)
         for id_ in ("R4", "UC2", "W2"):
             self.assertIn(f'href="#{id_}"', change)

@@ -1295,7 +1295,7 @@ class Page:
                 marker = (f' <span class="count">{s["count"]} {"change" if s["count"] == 1 else "changes"}</span>'
                           '<span class="vh"> since approval</span>')
             elif s["file"] in parts["touched"]:
-                marker = ' <span class="touched"></span><span class="vh">touched by the change</span>'
+                marker = ' <span class="touched" title="Affected by the change on the Change tab">Affected</span>'
             is_gate = s is gate
             chip = ' <span class="chip gate">Gate</span>' if is_gate else ""
             nav.append(f'<a class="tab{" gate" if is_gate else ""}" data-tab="{s["key"]}" href="#{s["key"]}">'

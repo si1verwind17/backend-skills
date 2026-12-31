@@ -95,9 +95,10 @@ a:hover{text-decoration:underline;text-underline-offset:3px}
 .tab .chip.gate{grid-column:3;grid-row:2;justify-self:start;margin-left:-6px}
 .tab[aria-current="page"]{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.06),0 0 0 1px var(--line)}
 .tab[aria-current="page"] .tn{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
-.tab .touched{position:absolute;right:10px;top:14px;width:8px;height:8px;border-radius:50%;background:var(--teal)}
-.tab .count{position:absolute;right:10px;top:12px;padding:3px 7px;border-radius:6px;white-space:nowrap;
-  background:var(--rev);color:#fff;font-size:.7rem;font-weight:700;line-height:1.2}
+.tab :is(.count,.touched){position:absolute;right:10px;top:12px;padding:3px 7px;border-radius:6px;white-space:nowrap;
+  font-size:.7rem;font-weight:700;line-height:1.2}
+.tab .count{background:var(--rev);color:#fff}
+.tab .touched{padding:2px 6px;border:1px solid var(--rev);color:var(--rev)}
 .tabs .spacer{height:18px;border-bottom:1px solid var(--line);margin:0 8px 14px}
 .tabs .spacer:nth-last-child(2){display:none}
 .tab.context,.tab.change{display:flex;padding-left:14px;font-style:italic;font-weight:500;color:var(--muted)}

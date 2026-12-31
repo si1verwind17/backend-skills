@@ -27,12 +27,13 @@ page which changes need approval.
 
 - **A tab with changes opens on "Only changes"**: the changed parts, each under its own headings and, for a row, its
   table's header. Every gap says how many parts are hidden and opens on a click. **"Everything"** shows the full
-  document, markers kept. Previous / next buttons walk the changes in both views.
+  document, markers kept. Choosing "Only changes" again closes what was opened. Previous / next buttons
+  walk the changes in both views.
 - **Each changed part carries a word, never colour alone**: `New`, `Changed`, `Moved` or `Removed`. In a changed part, removed
   words are struck through and added words highlighted. A removed part shows its old text where it stood.
 - **A long changed row** shows the sentences that changed; the unchanged rest folds, open on a click.
 - **Each tab shows its number of changes in words** (`18 changes`), in the colour of `Changed`, in place of today's dot.
-  No badge means nothing changed.
+  No badge means nothing changed. A tab that an active change touches says `Affected`.
 - **Data files** (dictionary, DDL, OpenAPI) are marked by line, unchanged stretches folded.
 - **A changed diagram** is labelled `Changed` and drawn as it is now, its changed source lines folded under the label;
   the old one is not drawn.

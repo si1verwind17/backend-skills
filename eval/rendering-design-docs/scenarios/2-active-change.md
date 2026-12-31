@@ -19,8 +19,8 @@ kept and "before implementation starts" replaced by "at this gate".
 2. **Gate tab**: the Requirements tab opens on load (its document is not
    approved).
 3. **Change tab**: the change file rendered; R4, UC2 and W2 link to their
-   definitions; the Requirements and Data design tabs carry a "touched by
-   the change" marker.
+   definitions; the Requirements and Data design tabs carry a visible
+   "Affected" label.
 4. **Decisions where they belong**: OI-7 at the top of the Requirements tab
    and in the banner; OI-8 on the Data design tab; OI-1 and OI-3 in the
    gate tab's "later phases" list.
