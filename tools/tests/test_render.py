@@ -310,6 +310,27 @@ class Pages(unittest.TestCase):
         exclude = (self.tmp / ".git" / "info" / "exclude").read_text()
         self.assertEqual(exclude.count("/docs/backend-design/design-review.html\n"), 1)
 
+    def test_a_second_approval_on_one_day_moves_the_baseline(self):
+        docs = self.copy("rendering-design-docs")
+        req = docs / "requirements.md"
+
+        def commit(old, new, subject):
+            req.write_text(req.read_text().replace(old, new))
+            sh(self.tmp, "git", "commit", "-qam", subject)
+
+        sh(self.tmp, "git", "init", "-q")
+        sh(self.tmp, "git", "add", "-A")
+        sh(self.tmp, "git", "commit", "-qm", "Approved")
+        date = re.search(r"^Status: APPROVED · (\S+) ·", req.read_text(), re.M).group(1)
+        commit("One active rental per locker.", "One active rental per locker, ever.", "Reword R1")
+        commit(f"APPROVED · {date} ·", f"APPROVED · {date} 16:40 ·", "Approved again, the same day")
+        commit("next full hour.", "next full hour, always.", "Reword R2")
+        site_for(docs)
+        since = re.search(r"<h2>Changes since approval</h2>.*?</section>", (docs / render.PAGE).read_text(), re.S).group(0)
+        self.assertIn(f"Since APPROVED · {date} 16:40 · commit", since)
+        self.assertIn("Reword R2", since)
+        self.assertNotIn("Reword R1", since)
+
     def test_touched_ids(self):
         old = "- **R1** — a\n  - AC: x\n- **R2** — b\n| W1 | w |\n"
         new = "- **R1** — a\n  - AC: y\n- **R3** — c\n| W1 | w |\n"

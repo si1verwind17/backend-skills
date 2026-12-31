@@ -72,7 +72,8 @@ ahead of an unreviewed deliverable.
    the changes since a document's last approval — or sends it back, and
    rules on open items. Approving a new document sets its header to
    `Status: APPROVED · <date> · approved by <name>`; approving changes
-   moves the stamp to the new date. Writing a ruling down needs no new
+   moves the stamp to the new date (on the same date, adds the time —
+   documents.md, Changes since an approval). Writing a ruling down needs no new
    approval — the ruling approved it — yet runs this whole cycle, review
    included. A **blocking** open item
    must be decided before its phase's gate passes; a non-blocking one may

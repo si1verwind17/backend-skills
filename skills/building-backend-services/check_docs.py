@@ -20,7 +20,7 @@ from pathlib import Path
 STEP_DOCS = {"requirements.md", "data-design.md", "architecture-design.md", "stack-selection.md"}
 STATUS_RE = re.compile(
     r"^Status: (?:(?:DRAFT|REVIEWED) · \d{4}-\d{2}-\d{2}"
-    r"|APPROVED · \d{4}-\d{2}-\d{2} · approved by [^·]+)$"
+    r"|APPROVED · \d{4}-\d{2}-\d{2}(?: (?:[01]\d|2[0-3]):[0-5]\d)? · approved by [^·]+)$"
 )
 DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 STATUS_WORD_RE = re.compile(r"\b(?:APPROVED|REVIEWED|DRAFT)\b")
@@ -58,7 +58,8 @@ def check_header(path):
         n, line = head["Status:"]
         if not STATUS_RE.match(line):
             report(path, n, "Status line holds one value and its stamp, nothing else: "
-                            "'Status: DRAFT|REVIEWED · <date>' or 'Status: APPROVED · <date> · approved by <name>'")
+                            "'Status: DRAFT|REVIEWED · <date>' or 'Status: APPROVED · <date> · approved by <name>' "
+                            "(<date> <hh:mm> for a further approval on the same day)")
     if "Form:" in head:
         n, line = head["Form:"]
         if line.strip() not in ("Form: design", "Form: built"):

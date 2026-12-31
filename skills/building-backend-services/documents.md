@@ -53,7 +53,12 @@ does both is split, each part in its group; any marker but `(contested —
 OI-n)` added to an approved decision awaits approval. An open item you
 raise is in neither group: it is listed with the open items.
 
-Approving the changes moves the document's stamp to the approval's date.
+Approving the changes moves the document's stamp to the approval's date. A
+further approval on the date already stamped adds its time —
+`Status: APPROVED · 2026-03-11 16:40 · approved by <name>` — in every
+document whose changes it covers, even one with no other edit: the changes
+are counted from the commit that last changed this line, so an approval that
+leaves it as it was approves nothing.
 The agent review checks every change set — the group that needs no
 approval included, since the review is what checks the grouping — its
 result in the commit message.

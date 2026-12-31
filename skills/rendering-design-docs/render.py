@@ -635,7 +635,7 @@ def changes_since_approval(path):
     committed = git(top, "show", f"HEAD:{rel}")
     current = path.read_text()
     uncommitted = touched_ids(committed, current, path.name) if committed is not None and committed != current else None
-    m = re.search(r"APPROVED\s*·\s*(\S+)", status)
+    m = re.search(r"APPROVED\s*·\s*([^·]*[^·\s])", status)
     return approval, (m.group(1) if m else ""), entries, uncommitted
 
 
